@@ -54,6 +54,13 @@ async function loadMore() {
   } catch (e) { fail(e, tl("loadMore")); }
   render();
 }
+// with a floor plan and no places yet, the plan is what there is to see: open it once
+let opened = false;
+async function openPlanFirst() {
+  if (opened) return; opened = true;
+  if (S.nodes.length || new URLSearchParams(location.search).get("box")) return;
+  try { if ((await call("GET", "plan")).plan?.rooms?.length) { S.tab = "plan"; planPage.show(); } } catch { /* the places tab stays */ }
+}
 async function refresh({ sorter = false } = {}) {
   try { await loadTree(); await loadDetail(); if (sorter || S.tab === "sorter") S.misplaced = (await call("GET", "misplaced")).misplaced; S.error = null; }
   catch (e) { S.error = e; }
@@ -318,7 +325,7 @@ async function start() {
     load.step("Opening the place", 2, 3);
     const want = new URLSearchParams(location.search).get("box");
     if (want && by().has(want)) S.sel = want; else { if (want) toast(tl("thatLabelPointsAtA"), { tone: "warn" }); S.sel = S.nodes.find((n) => n.kind === "room")?.id ?? null; }
-    await loadDetail(); load.done();
+    await loadDetail(); await openPlanFirst(); load.done();
   } catch (e) { S.error = e; load.fail(e); }
   render();
 }
