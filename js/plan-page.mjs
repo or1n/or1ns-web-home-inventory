@@ -28,14 +28,15 @@ export function createPlanPage(app) {
   const num = (v) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(v);
   const named = (x) => displayName(x, locale());
   const roomText = (r) => [named(r), `${num(r.area)} m²${r.confirmed ? "" : " ?"}`];
+  let saveView;
   const viewer = createFloorPlanViewer({
     labels: {
-      flat: tl("view2d"), solid: tl("view3d"), mode: tl("viewMode"), walls: tl("walls"), wallsFull: tl("wallsFull"), wallsHalf: tl("wallsHalf"), wallsGlass: tl("wallsGlass"), wallsOff: tl("wallsOff"),
+      flat: tl("view2d"), solid: tl("view3d"), mode: tl("viewMode"), walls: tl("walls"), wallsSolid: tl("wallsSolid"), wallsCut: tl("wallsCut"), wallStyle: tl("wallStyle"), wallShown: tl("wallShown"), wallOpacity: tl("wallOpacity"), outline: tl("outline"), outlineAuto: tl("outlineAuto"), outlineStyle: tl("outlineStyle"), lineSolid: tl("lineSolid"), lineDashed: tl("lineDashed"), lineDotted: tl("lineDotted"), outlineWidth: tl("outlineWidth"), wallsGlass: tl("wallsGlass"), wallsOff: tl("wallsOff"),
       doors: tl("doors"), doorsShow: tl("doorsShow"), doorsGlass: tl("doorsGlass"), doorsOff: tl("doorsOff"), show: tl("show"), fittings: tl("fittings"), furniture: tl("furniture"),
       zoomIn: tl("zoomIn"), zoomOut: tl("zoomOut"), top: tl("topView"), reset: tl("resetView"), fullscreen: tl("fullScreen"), rooms: tl("rooms"), allRooms: tl("allRooms"), view: tl("floorPlan"),
     },
     camera: savedView(),
-    onCamera: (cam) => { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ mode: cam.mode, yaw: cam.yaw, pitch: cam.pitch, walls: cam.walls, doors: cam.doors, items: cam.items, fixtures: cam.fixtures, focus: cam.focus })); } catch { /* storage is full or off */ } },
+    onCamera: (cam) => { clearTimeout(saveView); saveView = setTimeout(() => { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ mode: cam.mode, yaw: cam.yaw, pitch: cam.pitch, walls: cam.walls, wallHeight: cam.wallHeight, wallOpacity: cam.wallOpacity, wallEdge: cam.wallEdge, wallDash: cam.wallDash, wallLine: cam.wallLine, doors: cam.doors, items: cam.items, fixtures: cam.fixtures, focus: cam.focus })); } catch { /* storage is full or off */ } }, 300); },
     roomText,
     pieceText: (f) => (things(f.node) ? `${named(f)} (${things(f.node)})` : named(f)),
     onRoom: (id) => { P.room = id; P.piece = null; P.form = null; P.side = "rooms"; render(); },
@@ -58,7 +59,11 @@ export function createPlanPage(app) {
       app.status(tl("saved") + " " + new Date().toLocaleTimeString(locale()));
       if (done) toast(done, { tone: "good" });
       return r;
-    } catch (e) { toast(`${tl("failSave")}: ${e.message}`, { tone: "bad" }); app.status(tl("failed", { what: tl("failSave") })); return null; }
+    } catch (e) {
+      toast(`${tl("failSave")}: ${e.message}`, { tone: "bad" }); app.status(tl("failed", { what: tl("failSave") }));
+      P.data = await call("GET", "plan").catch(() => P.data);   // show what is really stored, not the change that failed
+      return null;
+    }
     finally { P.busy = false; render(); }
   }
 
