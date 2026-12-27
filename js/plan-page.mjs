@@ -7,6 +7,7 @@ import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
 import { createFloorPlanViewer } from "/shared/js/floorplan-view.mjs";
 import { segmented } from "/shared/js/segmented.mjs";
 import { displayName } from "/shared/js/display-name.mjs";
+import { historyKey } from "/shared/js/undo-stack.mjs";
 import { call } from "./api.mjs";
 import { createFurniturePanel } from "./plan-furniture.mjs";
 import { createRoomEditor } from "./plan-rooms.mjs";
@@ -33,15 +34,17 @@ export function createPlanPage(app) {
     labels: {
       flat: tl("view2d"), solid: tl("view3d"), mode: tl("viewMode"), walls: tl("walls"), wallsSolid: tl("wallsSolid"), wallsCut: tl("wallsCut"), wallStyle: tl("wallStyle"), wallShown: tl("wallShown"), wallOpacity: tl("wallOpacity"), outline: tl("outline"), outlineAuto: tl("outlineAuto"), outlineStyle: tl("outlineStyle"), lineSolid: tl("lineSolid"), lineDashed: tl("lineDashed"), lineDotted: tl("lineDotted"), outlineWidth: tl("outlineWidth"), wallsGlass: tl("wallsGlass"), wallsOff: tl("wallsOff"),
       doors: tl("doors"), doorsShow: tl("doorsShow"), doorsGlass: tl("doorsGlass"), doorsOff: tl("doorsOff"), show: tl("show"), fittings: tl("fittings"), furniture: tl("furniture"),
+      front: tl("fp_front"), iso: tl("fp_iso"), home: tl("fp_home"), saveHome: tl("fp_saveHome"), zoomSelected: tl("fp_zoomSelected"), dims: tl("fp_dims"), measure: tl("fp_measure"), total: tl("fp_total"), openDoors: tl("fp_openDoors"), showAll: tl("fp_showAll"), selected: tl("fp_selected"), turnLeft: tl("fp_turnLeft"), turnRight: tl("fp_turnRight"), duplicate: tl("duplicate"), remove: tl("delete"), info: tl("fp_info"), hide: tl("fp_hide"), only: tl("fp_only"),
       zoomIn: tl("zoomIn"), zoomOut: tl("zoomOut"), top: tl("topView"), reset: tl("resetView"), fullscreen: tl("fullScreen"), rooms: tl("rooms"), allRooms: tl("allRooms"), view: tl("floorPlan"),
     },
     camera: savedView(),
-    onCamera: (cam) => { clearTimeout(saveView); saveView = setTimeout(() => { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ mode: cam.mode, yaw: cam.yaw, pitch: cam.pitch, walls: cam.walls, wallHeight: cam.wallHeight, wallOpacity: cam.wallOpacity, wallEdge: cam.wallEdge, wallDash: cam.wallDash, wallLine: cam.wallLine, doors: cam.doors, items: cam.items, fixtures: cam.fixtures, focus: cam.focus })); } catch { /* storage is full or off */ } }, 300); },
+    onCamera: (cam) => { clearTimeout(saveView); saveView = setTimeout(() => { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ mode: cam.mode, yaw: cam.yaw, pitch: cam.pitch, walls: cam.walls, wallHeight: cam.wallHeight, wallOpacity: cam.wallOpacity, wallEdge: cam.wallEdge, wallDash: cam.wallDash, wallLine: cam.wallLine, doors: cam.doors, items: cam.items, fixtures: cam.fixtures, focus: cam.focus, dims: cam.dims, home: cam.home })); } catch { /* storage is full or off */ } }, 300); },
     roomText,
     pieceText: (f) => (things(f.node) ? `${named(f)} (${things(f.node)})` : named(f)),
     onRoom: (id) => { P.room = id; P.piece = null; P.form = null; P.side = "rooms"; render(); },
     onFurniture: (id) => { P.side = "furniture"; furniture.edit(P.data.furniture.find((f) => f.id === id)); },
     onMove: (id, x, y) => { P.side = "furniture"; furniture.move(id, x, y); },
+    onAction: (action, id) => { if (action !== "deselect") P.side = "furniture"; furniture.act(action, id); },
   });
 
   async function load() {
@@ -115,8 +118,10 @@ export function createPlanPage(app) {
     }
     return false;
   }
-  host.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test(/** @type {Element} */ (e.target).tagName)) { e.preventDefault(); furniture.undo(); }
+  // On the document: after a delete the focus is no longer inside the tab.
+  document.addEventListener("keydown", (e) => {
+    const step = host.isConnected && !document.querySelector("dialog[open]") && historyKey(e);
+    if (step) { e.preventDefault(); furniture[step](); }
   });
 
   const importControl = () => html`<label class="field"><span class="field__label">${tl("importDxf")}</span><input type="file" accept=".dxf" @change=${importFile} ?disabled=${P.busy}></label>`;

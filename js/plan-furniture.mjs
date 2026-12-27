@@ -33,7 +33,7 @@ export function createFurniturePanel({ P, send, render, openPlace, things }) {
       if (id !== lastId || Date.now() - last > SAME_STEP_MS) step++;
       last = Date.now(); lastId = id;
       const before = Object.fromEntries(Object.keys(changes).map((k) => [k, piece[k]]));
-      history.push({ label: named(piece), before: { id, values: before }, after: { id, values: changes }, merge: String(step) });
+      history.push({ label: named(piece), before: { id, values: before }, after: { id, values: changes }, merge: `${step}:${Object.keys(changes).join()}` });
     }
     Object.assign(piece, changes);
     if (P.piece === id && P.form) Object.assign(P.form, changes);
@@ -54,6 +54,23 @@ export function createFurniturePanel({ P, send, render, openPlace, things }) {
     const entry = history.undo();
     lastId = "";
     if (entry) change(entry.before.id, entry.before.values, false);
+  }
+  function redo() {
+    const entry = history.redo();
+    lastId = "";
+    if (entry) change(entry.after.id, entry.after.values, false);
+  }
+  /** What the bar and the keys of the viewer ask for on the picked piece. */
+  function act(action, id) {
+    const piece = pieceOf(id);
+    if (action === "deselect") return close();
+    if (!piece) return;
+    const full = { ...piece, room: piece.room ?? "" };
+    if (action === "rotate-left" || action === "rotate-right") return change(id, { rotation: turned(Number(piece.rotation) || 0, action === "rotate-left" ? 90 : -90) });
+    if (action === "duplicate") return duplicate(full);
+    if (action === "delete") return remove(full);
+    edit(piece);
+    document.querySelector(".plan-side")?.scrollIntoView({ block: "nearest" });
   }
   /** A drag or an arrow key in the 2D view. */
   function move(id, x, y) {
@@ -95,7 +112,8 @@ export function createFurniturePanel({ P, send, render, openPlace, things }) {
     if (!(await ask({ title: tl("deleteName", { name: named(f) }), text: tl("furnitureDeleteText"), ok: tl("delete"), tone: "danger" }))) return;
     pending.delete(f.id);
     P.piece = null; P.form = null;
-    await send("DELETE", `plan/furniture/${f.id}`, undefined, tl("deleted", { name: named(f) }));
+    // Its steps go with it, so Undo reaches the change before them.
+    if (await send("DELETE", `plan/furniture/${f.id}`, undefined, tl("deleted", { name: named(f) }))) { history.drop((e) => e.before.id === f.id); render(); }
   }
   function rotate(by) {
     const f = P.form, rotation = turned(Number(f.rotation) || 0, by);
@@ -143,9 +161,9 @@ export function createFurniturePanel({ P, send, render, openPlace, things }) {
           <button class="btn btn--sm btn--danger" type="button" @click=${() => remove(f)}>${tl("delete")}</button>` : nothing}</div></form>`;
   }
 
-  const panel = () => html`<section class="ui-card ui-card--pad" aria-label=${tl("furniture")}><div class="cluster"><h2 class="grow">${tl("furniture")}</h2><button class="btn btn--sm btn--ghost" type="button" ?disabled=${!history.canUndo()} @click=${undo}>${tl("undoMove")}</button><button class="btn btn--sm" type="button" @click=${add}>${tl("addFurniture")}</button></div>
+  const panel = () => html`<section class="ui-card ui-card--pad" aria-label=${tl("furniture")}><div class="cluster"><h2 class="grow">${tl("furniture")}</h2><button class="btn btn--sm btn--ghost" type="button" ?disabled=${!history.canUndo()} @click=${undo}>${tl("undoMove")}</button><button class="btn btn--sm btn--ghost" type="button" ?disabled=${!history.canRedo()} @click=${redo}>${tl("redoMove")}</button><button class="btn btn--sm" type="button" @click=${add}>${tl("addFurniture")}</button></div>
     ${P.data.furniture.length ? list() : html`<p class="small muted">${tl("noFurnitureYet")}</p>`}
     ${P.form ? form() : nothing}</section>`;
 
-  return { panel, edit, move, undo };
+  return { panel, edit, move, undo, redo, act };
 }
