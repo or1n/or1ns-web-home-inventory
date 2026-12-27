@@ -6,6 +6,7 @@ import { toast } from "/shared/js/feedback.mjs";
 import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
 import { createFloorPlanViewer } from "/shared/js/floorplan-view.mjs";
 import { call } from "./api.mjs";
+import { createFurniturePanel } from "./plan-furniture.mjs";
 import { t as tl, locale } from "./i18n.mjs";
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -21,7 +22,8 @@ export function createPlanPage(app) {
     labels: { flat: tl("view2d"), solid: tl("view3d"), zoomIn: tl("zoomIn"), zoomOut: tl("zoomOut"), top: tl("topView"), reset: tl("resetView"), fixtures: tl("fittings"), low: tl("lowWalls"), view: tl("floorPlan") },
     roomText,
     onRoom: (id) => { P.room = id; P.piece = null; P.form = null; render(); },
-    onFurniture: (id) => editPiece(P.data.furniture.find((f) => f.id === id)),
+    onFurniture: (id) => furniture.edit(P.data.furniture.find((f) => f.id === id)),
+    onMove: (id, x, y) => furniture.move(id, x, y),
   });
 
   async function load() {
@@ -64,28 +66,6 @@ export function createPlanPage(app) {
     return `${a ?? tl("outside")} – ${b ?? tl("outside")}`;
   }
 
-  function newPiece() {
-    const room = P.data.plan.rooms.find((r) => r.id === P.room) ?? P.data.plan.rooms[0];
-    const xs = room.poly.map((p) => p[0]), ys = room.poly.map((p) => p[1]);
-    P.piece = null;
-    P.form = { name: "", room: room.id, x: Math.round((Math.min(...xs) + Math.max(...xs)) / 2), y: Math.round((Math.min(...ys) + Math.max(...ys)) / 2), width: 800, depth: 400, height: 1800, rotation: 0 };
-    render();
-  }
-  function editPiece(f) {
-    if (!f) return;
-    P.piece = f.id; P.room = f.room; P.form = { ...f, room: f.room ?? "" };
-    render();
-  }
-  async function savePiece() {
-    const { id, node, ...body } = P.form;
-    const r = await send(id ? "PUT" : "POST", id ? `plan/furniture/${id}` : "plan/furniture", { ...body, room: body.room || null }, tl("saved"));
-    if (r) { P.piece = r.piece.id; P.form = null; render(); }
-  }
-  async function deletePiece(f) {
-    if (!(await ask({ title: tl("deleteName", { name: f.name }), text: tl("furnitureDeleteText"), ok: tl("delete"), tone: "danger" }))) return;
-    P.piece = null; P.form = null;
-    await send("DELETE", `plan/furniture/${f.id}`, undefined, tl("deleted", { name: f.name }));
-  }
   async function openPlace(type, id) {
     const r = await send("POST", "plan/place", { type, id });
     if (!r) return;
@@ -93,6 +73,8 @@ export function createPlanPage(app) {
     app.openPlace(r.node);
   }
   const things = (node) => app.nodes().find((n) => n.id === node)?.total ?? 0;
+
+  const furniture = createFurniturePanel({ P, send, render, openPlace, things });
 
   const importControl = () => html`<label class="field"><span class="field__label">${tl("importDxf")}</span><input type="file" accept=".dxf" @change=${importFile} ?disabled=${P.busy}></label>`;
 
@@ -121,22 +103,6 @@ export function createPlanPage(app) {
         <button class="btn btn--sm btn--primary" type="submit">${tl("save")}</button></form></section>`;
   }
 
-  function furniturePanel() {
-    const f = P.form;
-    const field = (label, key, step = 1) => html`<label class="field"><span class="field__label">${label}</span><input class="input" type="number" step=${step} required .value=${String(f[key])} @input=${(e) => { f[key] = e.target.value; }}></label>`;
-    return html`<section class="ui-card ui-card--pad" aria-label=${tl("furniture")}><div class="cluster"><h2 class="grow">${tl("furniture")}</h2><button class="btn btn--sm" type="button" @click=${newPiece}>${tl("addFurniture")}</button></div>
-      ${P.data.furniture.length ? html`<div class="ui-stack">${P.data.furniture.map((x) => html`<button type="button" class="btn btn--sm plan-pick" aria-pressed=${x.id === P.piece ? "true" : "false"} @click=${() => editPiece(x)}><span class="grow">${x.name}</span><span class="muted">${roomName(x.room) ?? ""}</span></button>`)}</div>`
-        : html`<p class="small muted">${tl("noFurnitureYet")}</p>`}
-      ${f ? html`<form class="plan-fields" @submit=${(e) => { e.preventDefault(); savePiece(); }}>
-        <label class="field plan-wide"><span class="field__label">${tl("name")}</span><input class="input" required maxlength="80" .value=${f.name} @input=${(e) => { f.name = e.target.value; }}></label>
-        <label class="field plan-wide"><span class="field__label">${tl("kindRoom")}</span><select class="select" @change=${(e) => { f.room = e.target.value; }}>${P.data.plan.rooms.map((r) => html`<option value=${r.id} .selected=${r.id === f.room}>${r.name}</option>`)}</select></label>
-        ${field(tl("posX"), "x")}${field(tl("posY"), "y")}${field(tl("widthMm"), "width")}${field(tl("depthMm"), "depth")}${field(tl("heightMm"), "height")}${field(tl("rotationDeg"), "rotation")}
-        <div class="cluster plan-wide"><button class="btn btn--sm btn--primary" type="submit">${tl("save")}</button>
-          <button class="btn btn--sm btn--ghost" type="button" @click=${() => { P.form = null; P.piece = null; render(); }}>${tl("cancel")}</button>
-          ${f.id ? html`<button class="btn btn--sm" type="button" @click=${() => openPlace("furniture", f.id)}>${tl("thingsInRoom", { n: things(f.node) })}</button>
-            <button class="btn btn--sm btn--danger" type="button" @click=${() => deletePiece(f)}>${tl("delete")}</button>` : nothing}</div></form>` : nothing}</section>`;
-  }
-
   function render() {
     const d = P.data;
     if (d?.plan) viewer.update({ plan: d.plan, heights: d.settings, furniture: d.furniture, room: P.room, piece: P.piece });
@@ -145,7 +111,7 @@ export function createPlanPage(app) {
         : !d.plan ? html`<section class="ui-card ui-card--pad"><h2>${tl("floorPlan")}</h2>${emptyState({ kind: "none", what: tl("floorPlanWord"), hint: tl("importHint") })}${importControl()}</section>`
         : html`<div class="plan-layout">
           <section class="ui-card ui-card--pad" aria-label=${tl("floorPlan")}><h2>${tl("floorPlan")}</h2>${viewer.el}<p class="small muted">${tl("planHelp")}</p>${importControl()}</section>
-          <div class="plan-side">${roomsPanel()}${furniturePanel()}${doorsPanel()}${heightsPanel()}</div></div>`}`, host);
+          <div class="plan-side">${roomsPanel()}${furniture.panel()}${doorsPanel()}${heightsPanel()}</div></div>`}`, host);
   }
 
   return { el: host, show: load };

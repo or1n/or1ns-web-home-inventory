@@ -111,3 +111,14 @@ test("chest sorter routes", async () => {
   assert.equal(s[0].name, "Cable box (blue)");
   assert.ok((await call("GET", "/api/misplaced?profile=jane-doe")).body.misplaced.some((m) => m.name === "Scissors"));
 });
+
+test("furniture bulk import: over HTTP, idempotent, nothing saved on an error", async () => {
+  const { syntheticDxf } = await import("../../../shared/js/floorplan.fixture.mjs");
+  const q = "?profile=main", piece = { name: "Unit", room: "Studio", x: 500, y: 500, kind: "base-cabinet" };
+  await call("POST", `/api/plan/import${q}`, { data: Buffer.from(syntheticDxf(), "latin1").toString("base64") });
+  const bad = await call("POST", `/api/plan/furniture/import${q}`, { pieces: [piece, { ...piece, name: "Two", room: "Attic" }] });
+  assert.equal(bad.status, 400);
+  assert.equal((await call("GET", `/api/plan${q}`)).body.furniture.length, 0);
+  assert.deepEqual((await call("POST", `/api/plan/furniture/import${q}`, { pieces: [piece] })).body, { added: 1, updated: 0, total: 1 });
+  assert.deepEqual((await call("POST", `/api/plan/furniture/import${q}`, { pieces: [piece] })).body, { added: 0, updated: 0, total: 1 });
+});

@@ -39,7 +39,7 @@ Wide screens: the same page at 1440 and 3840 wide.
 | **Chest sorter** | Tell a box what it is for (cables, tools, documents). The sorter then suggests where a new thing goes and lists things that sit in a box that does not fit while another box clearly does. |
 | **Labels with QR codes** | A label per box with a QR code that opens the page on that box, ready to print (the print view shows only the labels). |
 | **3D room view** | Each room drawn as blocks: furniture stands on the floor, boxes sit on top of what holds them and nested boxes stack. Turn it with the buttons, the arrow keys or by dragging; click a block to open its place page. |
-| **Floor plan** | Opens first while there are no places yet. Import a DXF drawing (ASCII, up to 2 MB): walls, doors, windows and rooms with their areas. 2D or 3D (drag to turn and tilt, wheel to zoom, keys, top view). Each door is open, closed or removed; wall, door and window heights are yours to set. Furniture boxes can be added, and things kept in a room or a box. Only room names, areas and shapes are taken from the drawing, and it stays in your data folder. |
+| **Floor plan** | Opens first while there are no places yet. Import a DXF drawing (ASCII, up to 2 MB): walls, doors, windows and rooms with their areas. 2D or 3D (drag to turn and tilt, wheel to zoom, keys, top view). Each door is open, closed or removed; wall, door and window heights are yours to set. Furniture has real shapes (cabinets, appliances, seats, fixtures), a material, a size, a height off the floor and a rotation; add, edit, drag (2D), nudge with the arrow keys, turn, duplicate or delete it, and keep things in a room or a piece. Only room names, areas and shapes are taken from the drawing, and it stays in your data folder. |
 | **Photos** | PNG, JPEG or WebP, up to 2 MB. The type is read from the file's first bytes, not from what the browser says; larger pictures are made smaller in the browser first. Pictures nobody uses any more are removed. |
 | **Profiles and your own data** | A fresh clone needs no real data: with no home saved yet the page opens the example profile **jane-doe** (a made-up flat with invented things, shipped in the code). |
 
@@ -68,6 +68,14 @@ Wide screens: the same page at 1440 and 3840 wide.
 <img src="docs/screenshots/f5-3d-view.png" width="900" alt="3D room view">
 
 </details>
+
+## Import furniture in one go
+
+`POST /api/plan/furniture/import?profile=<name>` with `{ "pieces": [ ... ] }` (up to 400, after the drawing is imported). Each piece: `name`, `room` (the room's name), `x`, `y` (mm, centre on the plan), and optionally `kind`, `material`, `width`, `depth`, `height`, `z` (mm), `rotation` (degrees). Missing values come from the kind. Name plus room is the key, so sending it again updates instead of adding; any error saves nothing. Every piece gets a place in the inventory.
+
+```powershell
+curl.exe -X POST "http://localhost:8780/home-inventory/api/plan/furniture/import?profile=my-home" -H "x-home-inventory-app: 1" -H "Content-Type: application/json" --data-binary "@furniture.json"
+```
 
 ## How it is built
 

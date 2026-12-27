@@ -42,6 +42,7 @@
 .plan-layout { display: grid; gap: var(--space-3, 1rem); grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); align-items: start; }
 @media (max-width: 60rem) { .plan-layout { grid-template-columns: minmax(0, 1fr); } }
 .plan-side { display: grid; gap: var(--space-3, 1rem); }
+.plan-fields input, .plan-fields select { min-width: 0; width: 100%; }
 .plan-pick { width: 100%; display: flex; gap: .5rem; align-items: center; text-align: left; }
 .plan-pick[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-bg); }
 .plan-detail { display: grid; gap: .4rem; }
