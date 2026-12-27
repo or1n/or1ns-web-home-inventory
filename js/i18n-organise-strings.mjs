@@ -1,6 +1,7 @@
 // Strings of the Tidy up advice, compartments and how often things are used; merged into js/i18n-strings.mjs.
 export const ORGANISE_STRINGS = {
   en: {
+    quickAdd: "Quick add to {name}: type a thing and press Enter", quickAddHint: "Add a count like 3x batteries", add: "Add",
     howOften: "How often you use it", useNone: "Not said", useDaily: "Daily", useWeekly: "Weekly", useMonthly: "Monthly", useRarely: "Rarely",
     category: "Category", categoryAuto: "Automatic (from the name)", catCables: "Cables and chargers", catTools: "Tools", catDocuments: "Documents", catKitchen: "Kitchen",
     catClothes: "Clothes and linen", catElectronics: "Electronics", catOffice: "Office", catSports: "Sports", catCleaning: "Cleaning", catMedical: "Medicine and care", catGames: "Games",
@@ -15,6 +16,7 @@ export const ORGANISE_STRINGS = {
     tipNear: "Keep things where you use them.", tipOne: "One home for each kind of thing.", tipStore: "Season and keepsake boxes go to storage.",
   },
   nl: {
+    quickAdd: "Snel toevoegen aan {name}: typ een ding en druk op Enter", quickAddHint: "Een aantal kan erbij, zoals 3x batterijen", add: "Toevoegen",
     howOften: "Hoe vaak je het gebruikt", useNone: "Niet ingevuld", useDaily: "Dagelijks", useWeekly: "Wekelijks", useMonthly: "Maandelijks", useRarely: "Zelden",
     category: "Categorie", categoryAuto: "Automatisch (uit de naam)", catCables: "Kabels en opladers", catTools: "Gereedschap", catDocuments: "Documenten", catKitchen: "Keuken",
     catClothes: "Kleding en linnen", catElectronics: "Elektronica", catOffice: "Kantoor", catSports: "Sport", catCleaning: "Schoonmaak", catMedical: "Medicijnen en verzorging", catGames: "Spellen",

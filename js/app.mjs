@@ -5,6 +5,7 @@ import { toast, initFeedback } from "/shared/js/feedback.mjs";
 import { startLoad } from "/shared/js/loader.mjs";
 import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
 import { displayName } from "/shared/js/display-name.mjs";
+import { quickAdd } from "/shared/js/quick-add.mjs";
 import { qrMatrix, qrPath } from "/shared/js/qr.mjs";
 import { holds } from "./holds.mjs";
 import { roomView } from "./room3d.mjs";
@@ -75,6 +76,10 @@ async function refresh({ sorter = false } = {}) {
 async function addCompartments() {
   try { const r = await call("POST", "compartments", {}); toast(tl("compartmentsAdded", r), { tone: "good" }); await refresh({ sorter: true }); }
   catch (e) { fail(e, tl("failCompartments")); }
+}
+async function addHere(node, { name, qty }) {
+  try { const r = await call("POST", "items", { node, name, qty }); toast(tl("addedTo", { name: r.item.name, path: pathNames(r.path) }), { tone: "good" }); await refresh(); return true; }
+  catch (e) { fail(e, tl("failSave")); return false; }
 }
 async function select(id, tab = "places") {
   S.sel = id; S.tab = tab; S.edit = null; S.picked = new Set(); S.labelFor = null;
@@ -249,6 +254,7 @@ function detailView() {
         <div class="item__actions"><button class="btn btn--sm btn--ghost" type="button" @click=${() => editItem(i)}>${tl("edit")}</button><button class="btn btn--sm btn--danger" type="button" aria-label=${tl("deleteNameLabel", { name: i.name })} @click=${() => remove("item", i.id, i.name)}>✕</button></div></li>`)}</ul>
       ${c.next_cursor ? html`<p class="small muted">${tl("showingSome", { shown: c.items.length, total: c.total })} <button class="btn btn--sm" type="button" @click=${loadMore}>${tl("loadMore")}</button></p>` : nothing}`
       : emptyState({ kind: "none", what: tl("thingsHere2"), hint: tl("pressThingToAddWhat") })}
+    ${quickAdd({ label: tl("quickAdd", { name: n.name }), button: tl("add"), hint: tl("quickAddHint"), onAdd: (thing) => addHere(n.id, thing) })}
   </section>`;
 }
 
