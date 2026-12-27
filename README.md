@@ -41,12 +41,12 @@ Wide screens: the same page at 1440 and 3840 wide.
 | **Order your home** | Say how often you use a thing. Often used things are moved within reach, rarely used ones out of the way, one kind of thing is gathered in one place, and a list shows where to keep what. |
 | **Labels with QR codes** | A label per box with a QR code that opens the page on that box, ready to print (the print view shows only the labels). |
 | **3D room view** | Each room drawn as blocks: furniture stands on the floor, boxes sit on top of what holds them and nested boxes stack. Turn it with the buttons, the arrow keys or by dragging; click a block to open its place page. |
-| **Floor plan** | Opens first while there are no places yet. Import a DXF drawing (ASCII, up to 2 MB): walls, doors, windows and rooms with their areas. 2D or 3D (drag to turn and tilt, wheel to zoom, keys, top view). Each door is open, closed or removed; wall, door and window heights are yours to set. Furniture has real shapes (cabinets, appliances, seats, fixtures), a material, a size, a height off the floor and a rotation; add, edit, drag (2D), nudge with the arrow keys, turn, duplicate or delete it, and keep things in a room or a piece. Only room names, areas and shapes are taken from the drawing, and it stays in your data folder. |
+| **Floor plan** | Opens first while there are no places yet. Import a DXF drawing (ASCII, up to 2 MB): walls, doors, windows and rooms with their areas. 2D or 3D (drag to turn and tilt, wheel to zoom, keys; top, front, corner and saved home views). Walls can be solid, cut away, see-through or off, and a measure tool gives distances. Each door is open, closed or removed; wall, door and window heights are yours to set. Furniture has real shapes (cabinets, appliances, seats, fixtures), a material, a size, a height off the floor and a rotation; add, edit, drag (2D), nudge with the arrow keys, turn, duplicate or delete it, and keep things in a room or a piece. Only room names, areas and shapes are taken from the drawing, and it stays in your data folder. |
 | **Photos** | PNG, JPEG or WebP, up to 2 MB. The type is read from the file's first bytes, not from what the browser says; larger pictures are made smaller in the browser first. Pictures nobody uses any more are removed. |
 | **Profiles and your own data** | A fresh clone needs no real data: with no home saved yet the page opens the example profile **jane-doe** (a made-up flat with invented things, shipped in the code). |
 
 <details>
-<summary><b>Feature screenshots (5)</b></summary>
+<summary><b>Feature screenshots (7)</b></summary>
 <br>
 
 **Where is my X**
@@ -57,7 +57,7 @@ Wide screens: the same page at 1440 and 3840 wide.
 
 <img src="docs/screenshots/f4-add-thing.png" width="900" alt="Add a thing, with a suggestion">
 
-**Chest sorter**
+**Tidy up**
 
 <img src="docs/screenshots/f2-chest-sorter.png" width="900" alt="Chest sorter">
 
@@ -65,9 +65,17 @@ Wide screens: the same page at 1440 and 3840 wide.
 
 <img src="docs/screenshots/f3-qr-labels.png" width="900" alt="Labels with QR codes">
 
-**3D room view**
+**3D floor plan**
 
-<img src="docs/screenshots/f5-3d-view.png" width="900" alt="3D room view">
+<img src="docs/screenshots/f5-3d-view.png" width="900" alt="3D floor plan with cut-away walls and furniture">
+
+**Floor plan in 2D**
+
+<img src="docs/screenshots/f6-floor-plan-2d.png" width="900" alt="2D floor plan with furniture and doors">
+
+**Furniture editor**
+
+<img src="docs/screenshots/f7-furniture.png" width="900" alt="Furniture panel beside the floor plan">
 
 </details>
 

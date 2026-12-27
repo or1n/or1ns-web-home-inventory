@@ -1,5 +1,5 @@
 /* Home Inventory: only what is its own; buttons, fields, tabs, badges and tiles come from the shared design system. */
-.stack-lg { display: grid; gap: var(--space-3, 1rem); padding: var(--space-3, 1rem); min-width: 0; }
+.stack-lg { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3, 1rem); padding: var(--space-3, 1rem); min-width: 0; }
 .tabs-bar { display: flex; flex-wrap: wrap; gap: .35rem; }
 .home-search { min-width: 16rem; width: auto; }
 .plan-stage .ui-floorplan__svg { height: clamp(24rem, calc(100vh - 24rem), 90rem); }
@@ -45,7 +45,7 @@
 @media (max-width: 60rem) { .plan-layout { grid-template-columns: minmax(0, 1fr); } }
 .plan-side { display: grid; gap: var(--space-3, 1rem); align-content: start; }
 @media (min-width: 60rem) { .plan-stage { position: sticky; top: var(--space-2, .5rem); } .plan-side { max-height: calc(100vh - 1rem); overflow: auto; overscroll-behavior: contain; } }
-.plan-fields input, .plan-fields select { min-width: 0; width: 100%; }
+.plan-fields input:not([type="range"]), .plan-fields select { min-width: 0; width: 100%; }
 .plan-pick { width: 100%; display: flex; gap: .5rem; align-items: center; text-align: left; }
 .plan-pick[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-bg); }
 .plan-detail { display: grid; gap: .4rem; }
@@ -62,7 +62,7 @@
 @media print {
   @page { size: A4; margin: 12mm; }
   .label { break-inside: avoid; }
-  body > *:not(.frame), .frame > .topbar, .suite-bar, .no-print { display: none !important; }
+  body > *:not(.frame, .ui-report), .frame > .topbar, .suite-bar, .no-print { display: none !important; }
   .frame, .stack-lg, .ui-card { border: 0; padding: 0; background: #fff; max-width: none; }
   .only-print { display: block; }
   .label-sheet { grid-template-columns: repeat(2, 1fr); }

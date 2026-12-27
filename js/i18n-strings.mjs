@@ -1,11 +1,13 @@
 // Home Inventory page strings, English and Dutch, keyed. English is the source; every key exists in both languages with the same {placeholders}.
 // Drawn with t("key") (js/i18n.mjs, shared/js/i18n-app.mjs); static markup uses data-i18n="key". The user's own data (names, notes) is never translated.
 import { PLAN_STRINGS } from "./i18n-plan-strings.mjs";
+import { CONTENTS_STRINGS } from "./i18n-contents-strings.mjs";
 import { VIEW_STRINGS } from "./i18n-view-strings.mjs";
 import { ORGANISE_STRINGS } from "./i18n-organise-strings.mjs";
 export const STRINGS = {
   en: {
     ...PLAN_STRINGS.en,
+    ...CONTENTS_STRINGS.en,
     ...VIEW_STRINGS.en,
     ...ORGANISE_STRINGS.en,
     view2d: "2D",
@@ -47,11 +49,10 @@ export const STRINGS = {
     posY: "Y, centre (mm)",
     widthMm: "Width (mm)",
     depthMm: "Depth (mm)",
-    heightMm: "Height (mm)",
     rotationDeg: "Rotation (degrees)",
     rotateBy: "Rotate {deg} degrees",
     shapeKind: "Kind", material: "Material",
-    offFloorMm: "Height off floor (mm)", duplicate: "Duplicate",
+    duplicate: "Duplicate",
     pickFurniture: "Pick a piece ({n})", noRoom: "No room",
     saving: "Saving…",
     saved: "Saved",
@@ -201,6 +202,7 @@ export const STRINGS = {
   },
   nl: {
     ...PLAN_STRINGS.nl,
+    ...CONTENTS_STRINGS.nl,
     ...VIEW_STRINGS.nl,
     ...ORGANISE_STRINGS.nl,
     view2d: "2D",
@@ -242,11 +244,10 @@ export const STRINGS = {
     posY: "Y, midden (mm)",
     widthMm: "Breedte (mm)",
     depthMm: "Diepte (mm)",
-    heightMm: "Hoogte (mm)",
     rotationDeg: "Draaiing (graden)",
     rotateBy: "{deg} graden draaien",
     shapeKind: "Soort", material: "Materiaal",
-    offFloorMm: "Hoogte boven vloer (mm)", duplicate: "Dupliceren",
+    duplicate: "Dupliceren",
     pickFurniture: "Kies een meubel ({n})", noRoom: "Geen kamer",
     saving: "Opslaan…",
     saved: "Opgeslagen",

@@ -11,6 +11,7 @@ import { historyKey } from "/shared/js/undo-stack.mjs";
 import { call } from "./api.mjs";
 import { createFurniturePanel } from "./plan-furniture.mjs";
 import { createRoomEditor } from "./plan-rooms.mjs";
+import { createContentsPanel } from "./contents-view.mjs";
 import { t as tl, locale } from "./i18n.mjs";
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -34,15 +35,17 @@ export function createPlanPage(app) {
     labels: {
       flat: tl("view2d"), solid: tl("view3d"), mode: tl("viewMode"), walls: tl("walls"), wallsSolid: tl("wallsSolid"), wallsCut: tl("wallsCut"), wallStyle: tl("wallStyle"), wallShown: tl("wallShown"), wallOpacity: tl("wallOpacity"), outline: tl("outline"), outlineAuto: tl("outlineAuto"), outlineStyle: tl("outlineStyle"), lineSolid: tl("lineSolid"), lineDashed: tl("lineDashed"), lineDotted: tl("lineDotted"), outlineWidth: tl("outlineWidth"), wallsGlass: tl("wallsGlass"), wallsOff: tl("wallsOff"),
       doors: tl("doors"), doorsShow: tl("doorsShow"), doorsGlass: tl("doorsGlass"), doorsOff: tl("doorsOff"), show: tl("show"), fittings: tl("fittings"), furniture: tl("furniture"),
-      front: tl("fp_front"), iso: tl("fp_iso"), home: tl("fp_home"), saveHome: tl("fp_saveHome"), zoomSelected: tl("fp_zoomSelected"), dims: tl("fp_dims"), measure: tl("fp_measure"), total: tl("fp_total"), openDoors: tl("fp_openDoors"), showAll: tl("fp_showAll"), selected: tl("fp_selected"), turnLeft: tl("fp_turnLeft"), turnRight: tl("fp_turnRight"), duplicate: tl("duplicate"), remove: tl("delete"), info: tl("fp_info"), hide: tl("fp_hide"), only: tl("fp_only"),
+      front: tl("fp_front"), iso: tl("fp_iso"), home: tl("fp_home"), saveHome: tl("fp_saveHome"), zoomSelected: tl("fp_zoomSelected"), dims: tl("fp_dims"), measure: tl("fp_measure"), total: tl("fp_total"), openDoors: tl("fp_openDoors"), showAll: tl("fp_showAll"), selected: tl("fp_selected"), turnLeft: tl("fp_turnLeft"), turnRight: tl("fp_turnRight"), duplicate: tl("duplicate"), remove: tl("delete"), info: tl("fp_info"), hide: tl("fp_hide"), only: tl("fp_only"), anyColour: tl("fp_anyColour"), slider: tl("fp_slider"),
+      cube: tl("fp_cube"), cubeTop: tl("fp_cubeTop"), cubeFront: tl("fp_cubeFront"), cubeBack: tl("fp_cubeBack"), cubeLeft: tl("fp_cubeLeft"), cubeRight: tl("fp_cubeRight"),
       zoomIn: tl("zoomIn"), zoomOut: tl("zoomOut"), top: tl("topView"), reset: tl("resetView"), fullscreen: tl("fullScreen"), rooms: tl("rooms"), allRooms: tl("allRooms"), view: tl("floorPlan"),
     },
     camera: savedView(),
-    onCamera: (cam) => { clearTimeout(saveView); saveView = setTimeout(() => { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ mode: cam.mode, yaw: cam.yaw, pitch: cam.pitch, walls: cam.walls, wallHeight: cam.wallHeight, wallOpacity: cam.wallOpacity, wallEdge: cam.wallEdge, wallDash: cam.wallDash, wallLine: cam.wallLine, doors: cam.doors, items: cam.items, fixtures: cam.fixtures, focus: cam.focus, dims: cam.dims, home: cam.home })); } catch { /* storage is full or off */ } }, 300); },
+    onCamera: (cam) => { clearTimeout(saveView); saveView = setTimeout(() => { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ mode: cam.mode, yaw: cam.yaw, pitch: cam.pitch, walls: cam.walls, wallHeight: cam.wallHeight, wallOpacity: cam.wallOpacity, wallEdge: cam.wallEdge, wallDash: cam.wallDash, wallLine: cam.wallLine, doors: cam.doors, items: cam.items, fixtures: cam.fixtures, focus: cam.focus, dims: cam.dims, openDoors: cam.openDoors, home: cam.home })); } catch { /* storage is full or off */ } }, 300); },
     roomText,
     pieceText: (f) => (things(f.node) ? `${named(f)} (${things(f.node)})` : named(f)),
     onRoom: (id) => { P.room = id; P.piece = null; P.form = null; P.side = "rooms"; render(); },
     onFurniture: (id) => { P.side = "furniture"; furniture.edit(P.data.furniture.find((f) => f.id === id)); },
+    onPlace: (x, y) => furniture.place(x, y),
     onMove: (id, x, y) => { P.side = "furniture"; furniture.move(id, x, y); },
     onAction: (action, id) => { if (action !== "deselect") P.side = "furniture"; furniture.act(action, id); },
   });
@@ -101,6 +104,7 @@ export function createPlanPage(app) {
 
   const furniture = createFurniturePanel({ P, send, render, openPlace, things });
   const rooms = createRoomEditor({ P, send, render });
+  const contents = createContentsPanel({ P, nodes: app.nodes, render });
 
   /** Picks the furniture or room that is this place, or holds it, and centres the plan on it. */
   async function locate(node) {
@@ -160,13 +164,13 @@ export function createPlanPage(app) {
 
   function render() {
     const d = P.data;
-    if (d?.plan) viewer.update({ plan: d.plan, heights: d.settings, furniture: d.furniture, room: P.room, piece: P.piece });
+    if (d?.plan) viewer.update({ plan: d.plan, heights: d.settings, furniture: d.furniture, room: P.room, piece: P.piece, ghost: P.side === "furniture" && P.form && !P.form.id ? P.form : null });
     draw(html`${P.error ? errorBanner({ message: tl("couldNotLoad"), error: P.error, onRetry: load }) : nothing}
       ${!d ? html`<p class="muted">${tl("checking")}</p>`
         : !d.plan ? html`<section class="ui-card ui-card--pad"><h2>${tl("floorPlan")}</h2>${emptyState({ kind: "none", what: tl("floorPlanWord"), hint: tl("importHint") })}${importControl()}</section>`
         : html`<div class="plan-layout">
           <section class="ui-card ui-card--pad plan-stage" aria-label=${tl("floorPlan")}>${viewer.el}<details><summary class="small muted">${tl("howTo")}</summary><p class="small muted">${tl("planHelp")} ${tl("snapHelp")}</p></details></section>
-          ${sidePanel()}</div>`}`, host);
+          ${sidePanel()}</div>${contents.view()}`}`, host);
   }
 
   return { el: host, show: load, locate };
