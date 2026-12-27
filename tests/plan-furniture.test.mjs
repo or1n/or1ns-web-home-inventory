@@ -1,7 +1,7 @@
 // Furniture records and the bulk import, on the made-up two-room drawing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { importDrawing, addPiece, changePiece, viewPlan, importPieces, PLAN_LIMITS } from "../lib/plan.mjs";
+import { importDrawing, addPiece, changePiece, viewPlan, importPieces, addRoom, setRoom, setDoor, removeRoom, placeFor, PLAN_LIMITS } from "../lib/plan.mjs";
 import { emptyData } from "../lib/model.mjs";
 import { syntheticDxf } from "../../../shared/js/floorplan.fixture.mjs";
 
@@ -43,4 +43,29 @@ test("bulk import says which record is wrong", () => {
   assert.match(importPieces(d, [{ name: "B", room: "Studio" }]).error, /position/);
   assert.match(importPieces(d, []).error, /1 to 400/);
   assert.match(importPieces(emptyData(), [ok]).error, /Import a floor plan/);
+});
+
+test("an added room: 6 m2, its own door and place, furniture moves with it, kept on a new import", () => {
+  const d = home();
+  const { room } = addRoom(d, { name: "Attic" });
+  assert.deepEqual([room.id, room.area], ["room-901", 6]);
+  assert.match(addRoom(d, { name: "attic" }).error, /already/);
+  assert.match(addRoom(d, { name: "Shed", width: 10 }).error, /width/);
+  const view = viewPlan(d), made = view.plan.rooms.find((r) => r.id === room.id);
+  assert.ok(made.poly[0][0] > 5200);
+  assert.equal(view.plan.doors.length, 2);
+  const { piece } = addPiece(d, { ...at, room: room.id, x: made.poly[0][0] + 500, y: made.poly[0][1] + 500 });
+  const x = piece.x;
+  setRoom(d, room.id, { x: view.annexes[0].x + 100, width: 2500 });
+  assert.equal(piece.x, x + 100);
+  assert.equal(viewPlan(d).plan.rooms.at(-1).area, 7.5);
+  assert.match(setRoom(d, room.id, { area: 9 }).error, /width or depth/);
+  assert.equal(setDoor(d, "door-901", "closed").door.state, "closed");
+  const { node } = placeFor(d, "room", room.id);
+  assert.equal(placeFor(d, "room", room.id).node, node);
+  importDrawing(d, Buffer.from(syntheticDxf(), "latin1"));
+  assert.equal(viewPlan(d).plan.rooms.at(-1).node, node);
+  assert.equal(viewPlan(d).furniture[0].room, room.id);
+  assert.deepEqual(removeRoom(d, room.id), { ok: true });
+  assert.equal(d.plan.furniture[0].room, null);
 });

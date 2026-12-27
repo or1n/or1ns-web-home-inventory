@@ -3,9 +3,12 @@
 import { html, nothing, live } from "/shared/js/view.mjs";
 import { ask } from "/shared/js/dialog.mjs";
 import { nudge, turned, copyName, kindIds, kindLabel, kindDefaults, materialIds, materialLabel } from "/shared/js/floorplan-furniture.mjs";
+import { createHistory } from "/shared/js/undo-stack.mjs";
 import { t as tl, locale } from "./i18n.mjs";
 
 const SAVE_AFTER_MS = 300;
+// Changes of one piece closer together than this are one undo step (a run of arrow keys).
+const SAME_STEP_MS = 1000;
 const FIELDS = ["name", "room", "x", "y", "width", "depth", "height", "rotation", "z", "kind", "material"];
 const bodyOf = (f) => ({ ...Object.fromEntries(FIELDS.map((k) => [k, f[k]])), room: f.room || null });
 
@@ -17,10 +20,19 @@ export function createFurniturePanel({ P, send, render, openPlace, things }) {
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
 
+  const history = createHistory();
+  let step = 0, last = 0, lastId = "";
+
   /** Moves and turns show at once and are saved together a moment later. */
-  function change(id, changes) {
+  function change(id, changes, keep = true) {
     const piece = pieceOf(id);
     if (!piece) return;
+    if (keep) {
+      if (id !== lastId || Date.now() - last > SAME_STEP_MS) step++;
+      last = Date.now(); lastId = id;
+      const before = Object.fromEntries(Object.keys(changes).map((k) => [k, piece[k]]));
+      history.push({ label: piece.name, before: { id, values: before }, after: { id, values: changes }, merge: String(step) });
+    }
     Object.assign(piece, changes);
     if (P.piece === id && P.form) Object.assign(P.form, changes);
     pending.set(id, { ...pending.get(id), ...changes });
@@ -35,6 +47,11 @@ export function createFurniturePanel({ P, send, render, openPlace, things }) {
     pending.delete(next[0]);
     await send("PUT", `plan/furniture/${next[0]}`, next[1]);
     if (pending.size) flush();
+  }
+  function undo() {
+    const entry = history.undo();
+    lastId = "";
+    if (entry) change(entry.before.id, entry.before.values, false);
   }
   /** A drag or an arrow key in the 2D view. */
   function move(id, x, y) {
@@ -118,9 +135,9 @@ export function createFurniturePanel({ P, send, render, openPlace, things }) {
           <button class="btn btn--sm btn--danger" type="button" @click=${() => remove(f)}>${tl("delete")}</button>` : nothing}</div></form>`;
   }
 
-  const panel = () => html`<section class="ui-card ui-card--pad" aria-label=${tl("furniture")}><div class="cluster"><h2 class="grow">${tl("furniture")}</h2><button class="btn btn--sm" type="button" @click=${add}>${tl("addFurniture")}</button></div>
+  const panel = () => html`<section class="ui-card ui-card--pad" aria-label=${tl("furniture")}><div class="cluster"><h2 class="grow">${tl("furniture")}</h2><button class="btn btn--sm btn--ghost" type="button" ?disabled=${!history.canUndo()} @click=${undo}>${tl("undoMove")}</button><button class="btn btn--sm" type="button" @click=${add}>${tl("addFurniture")}</button></div>
     ${P.data.furniture.length ? list() : html`<p class="small muted">${tl("noFurnitureYet")}</p>`}
     ${P.form ? form() : nothing}</section>`;
 
-  return { panel, edit, move };
+  return { panel, edit, move, undo };
 }

@@ -236,11 +236,21 @@ function detailView() {
   </section>`;
 }
 
+/** "Where is it": the floor plan tab with the furniture or room that holds the place picked. */
+async function showOnPlan(node) {
+  S.tab = "plan"; S.results = null; S.q = "";
+  const box = /** @type {HTMLInputElement | null} */ ($("#q"));
+  if (box) box.value = "";
+  render();
+  if (!(await planPage.locate(node))) toast(tl("notOnPlan"), { tone: "bad" });
+}
+
 function resultsView() {
   if (S.results === null) return nothing;
   return html`<section class="ui-card ui-card--pad" aria-label="${tl("searchResults")}"><h2>${tl("whereIs")}${S.q}”?</h2>
     ${S.results.length ? html`<ul class="results">${S.results.map((r) => html`<li class="result">${thumb(r.photo, r.name)}<div><b>${r.name}</b>${r.qty > 1 ? html` <span class="badge badge--sm">× ${r.qty}</span>` : nothing} <span class="badge badge--sm badge--muted">${r.type === "item" ? tl("thingWord") : KIND_NAME[r.type]}</span><div class="path">${r.path.map((p) => p.name).join(" › ")}</div></div>
-      <button class="btn btn--sm" type="button" @click=${() => { S.results = null; S.q = ""; const i = $("#q"); if (i) i.value = ""; select(r.node); }}>${tl("open")} ${r.type === "item" ? tl("openPlace") : tl("openIt")}</button></li>`)}</ul>`
+      <button class="btn btn--sm" type="button" @click=${() => { S.results = null; S.q = ""; const i = $("#q"); if (i) i.value = ""; select(r.node); }}>${tl("open")} ${r.type === "item" ? tl("openPlace") : tl("openIt")}</button>
+      <button class="btn btn--sm btn--ghost" type="button" @click=${() => showOnPlan(r.node)}>${tl("showOnPlan")}</button></li>`)}</ul>`
       : emptyState({ kind: "filtered", what: tl("thingsOrPlaces") })}</section>`;
 }
 

@@ -7,6 +7,7 @@ import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
 import { createFloorPlanViewer } from "/shared/js/floorplan-view.mjs";
 import { call } from "./api.mjs";
 import { createFurniturePanel } from "./plan-furniture.mjs";
+import { createRoomEditor } from "./plan-rooms.mjs";
 import { t as tl, locale } from "./i18n.mjs";
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -21,6 +22,7 @@ export function createPlanPage(app) {
   const viewer = createFloorPlanViewer({
     labels: { flat: tl("view2d"), solid: tl("view3d"), zoomIn: tl("zoomIn"), zoomOut: tl("zoomOut"), top: tl("topView"), reset: tl("resetView"), fixtures: tl("fittings"), low: tl("lowWalls"), view: tl("floorPlan") },
     roomText,
+    pieceText: (f) => (things(f.node) ? `${f.name} (${things(f.node)})` : f.name),
     onRoom: (id) => { P.room = id; P.piece = null; P.form = null; render(); },
     onFurniture: (id) => furniture.edit(P.data.furniture.find((f) => f.id === id)),
     onMove: (id, x, y) => furniture.move(id, x, y),
@@ -75,16 +77,37 @@ export function createPlanPage(app) {
   const things = (node) => app.nodes().find((n) => n.id === node)?.total ?? 0;
 
   const furniture = createFurniturePanel({ P, send, render, openPlace, things });
+  const rooms = createRoomEditor({ P, send, render });
+
+  /** Picks the furniture or room that is this place, or holds it, and centres the plan on it. */
+  async function locate(node) {
+    await load();
+    if (!P.data?.plan) return false;
+    for (let id = node, hops = 0; id && hops < 20; id = app.nodes().find((n) => n.id === id)?.parent, hops++) {
+      const piece = P.data.furniture.find((f) => f.node === id);
+      const room = P.data.plan.rooms.find((r) => r.node === id);
+      if (piece) { furniture.edit(piece); viewer.show([piece.x, piece.y]); return true; }
+      if (room) {
+        P.room = room.id; P.piece = null; P.form = null; render();
+        viewer.show(/** @type {[number, number]} */ ([0, 1].map((i) => room.poly.reduce((s, p) => s + p[i], 0) / room.poly.length)));
+        return true;
+      }
+    }
+    return false;
+  }
+  host.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test(/** @type {Element} */ (e.target).tagName)) { e.preventDefault(); furniture.undo(); }
+  });
 
   const importControl = () => html`<label class="field"><span class="field__label">${tl("importDxf")}</span><input type="file" accept=".dxf" @change=${importFile} ?disabled=${P.busy}></label>`;
 
   function roomsPanel() {
-    const rooms = P.data.plan.rooms, room = rooms.find((r) => r.id === P.room);
-    return html`<section class="ui-card ui-card--pad" aria-label=${tl("rooms")}><h2>${tl("rooms")}</h2>
-      <div class="ui-stack">${rooms.map((r) => html`<button type="button" class="btn btn--sm plan-pick" aria-pressed=${r.id === P.room ? "true" : "false"} @click=${() => { P.room = r.id === P.room ? null : r.id; P.piece = null; P.form = null; render(); }}>
+    const list = P.data.plan.rooms, room = list.find((r) => r.id === P.room);
+    return html`<section class="ui-card ui-card--pad" aria-label=${tl("rooms")}><div class="cluster"><h2 class="grow">${tl("rooms")}</h2>${rooms.addButton()}</div>
+      <div class="ui-stack">${list.map((r) => html`<button type="button" class="btn btn--sm plan-pick" aria-pressed=${r.id === P.room ? "true" : "false"} @click=${() => { P.room = r.id === P.room ? null : r.id; P.piece = null; P.form = null; render(); }}>
         <span class="grow">${r.name}</span><span>${num(r.area)} m²</span>${r.confirmed ? nothing : html`<span class="badge badge--sm badge--warn">${tl("notMeasured")}</span>`}</button>`)}</div>
       ${room ? html`<div class="plan-detail"><h3>${room.name}</h3>
-        <label class="field"><span class="field__label">${tl("areaM2")}</span><input class="input" type="number" min="0.1" step="0.1" .value=${String(room.area)} @change=${(e) => send("PUT", `plan/rooms/${room.id}`, { area: e.target.value }, tl("saved"))}></label>
+        ${rooms.isAdded(room.id) ? rooms.of(room.id) : html`<label class="field"><span class="field__label">${tl("areaM2")}</span><input class="input" type="number" min="0.1" step="0.1" .value=${String(room.area)} @change=${(e) => send("PUT", `plan/rooms/${room.id}`, { area: e.target.value }, tl("saved"))}></label>`}
         <label class="check"><input type="checkbox" .checked=${room.confirmed} @change=${(e) => send("PUT", `plan/rooms/${room.id}`, { confirmed: e.target.checked }, tl("saved"))}> ${tl("measured")}</label>
         <div class="cluster"><button class="btn btn--sm" type="button" @click=${() => openPlace("room", room.id)}>${tl("thingsInRoom", { n: things(room.node) })}</button></div></div>` : nothing}</section>`;
   }
@@ -110,9 +133,9 @@ export function createPlanPage(app) {
       ${!d ? html`<p class="muted">${tl("checking")}</p>`
         : !d.plan ? html`<section class="ui-card ui-card--pad"><h2>${tl("floorPlan")}</h2>${emptyState({ kind: "none", what: tl("floorPlanWord"), hint: tl("importHint") })}${importControl()}</section>`
         : html`<div class="plan-layout">
-          <section class="ui-card ui-card--pad" aria-label=${tl("floorPlan")}><h2>${tl("floorPlan")}</h2>${viewer.el}<p class="small muted">${tl("planHelp")}</p>${importControl()}</section>
+          <section class="ui-card ui-card--pad" aria-label=${tl("floorPlan")}><h2>${tl("floorPlan")}</h2>${viewer.el}<p class="small muted">${tl("planHelp")} ${tl("snapHelp")}</p>${importControl()}</section>
           <div class="plan-side">${roomsPanel()}${furniture.panel()}${doorsPanel()}${heightsPanel()}</div></div>`}`, host);
   }
 
-  return { el: host, show: load };
+  return { el: host, show: load, locate };
 }

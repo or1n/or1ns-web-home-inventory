@@ -1,10 +1,9 @@
 // Home Inventory page strings, English and Dutch, keyed. English is the source; every key exists in both languages with the same {placeholders}.
 // Drawn with t("key") (js/i18n.mjs, shared/js/i18n-app.mjs); static markup uses data-i18n="key". The user's own data (names, notes) is never translated.
+import { PLAN_STRINGS } from "./i18n-plan-strings.mjs";
 export const STRINGS = {
   en: {
-    tabPlan: "Floor plan",
-    floorPlan: "Floor plan",
-    floorPlanWord: "a floor plan",
+    ...PLAN_STRINGS.en,
     view2d: "2D",
     view3d: "3D",
     zoomIn: "Zoom in",
@@ -200,9 +199,7 @@ export const STRINGS = {
     qrFor: "QR code for {name}",
   },
   nl: {
-    tabPlan: "Plattegrond",
-    floorPlan: "Plattegrond",
-    floorPlanWord: "een plattegrond",
+    ...PLAN_STRINGS.nl,
     view2d: "2D",
     view3d: "3D",
     zoomIn: "Inzoomen",
