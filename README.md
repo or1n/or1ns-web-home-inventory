@@ -37,6 +37,8 @@ Wide screens: the same page at 1440 and 3840 wide.
 | **Where is my X** | Type a word: things and places that match every word come back with their full path (Study › Bookshelf › Cable box). "What is in this box" is the place page. |
 | **Add a thing, with a suggestion** | Typing a name asks the chest sorter where it would fit, and one button puts it there. |
 | **Chest sorter** | Tell a box what it is for (cables, tools, documents). The sorter then suggests where a new thing goes and lists things that sit in a box that does not fit while another box clearly does. |
+| **Shelves and drawers** | One button gives every piece of furniture its shelves, drawers and rails, each with what it is for and how easy it is to reach from its height. |
+| **Order your home** | Say how often you use a thing. Often used things are moved within reach, rarely used ones out of the way, one kind of thing is gathered in one place, and a list shows where to keep what. |
 | **Labels with QR codes** | A label per box with a QR code that opens the page on that box, ready to print (the print view shows only the labels). |
 | **3D room view** | Each room drawn as blocks: furniture stands on the floor, boxes sit on top of what holds them and nested boxes stack. Turn it with the buttons, the arrow keys or by dragging; click a block to open its place page. |
 | **Floor plan** | Opens first while there are no places yet. Import a DXF drawing (ASCII, up to 2 MB): walls, doors, windows and rooms with their areas. 2D or 3D (drag to turn and tilt, wheel to zoom, keys, top view). Each door is open, closed or removed; wall, door and window heights are yours to set. Furniture has real shapes (cabinets, appliances, seats, fixtures), a material, a size, a height off the floor and a rotation; add, edit, drag (2D), nudge with the arrow keys, turn, duplicate or delete it, and keep things in a room or a piece. Only room names, areas and shapes are taken from the drawing, and it stays in your data folder. |
@@ -94,7 +96,7 @@ curl.exe -X POST "http://localhost:8780/home-inventory/api/plan/furniture/import
 <summary><b>Coding notes</b></summary>
 <br>
 
-- **Rules without a server or a screen.** `lib/model.mjs` holds the tree rules (no loops, furniture never inside a box), search, move and the sorter, tested alone (`tests/model.test.mjs`).
+- **Rules without a server or a screen.** `lib/model.mjs` holds the tree rules (no loops, furniture never inside a box), search, move and the sorter; `lib/compartments.mjs` and `lib/organise.mjs` hold the shelves and the ordering advice, each tested alone (`tests/model.test.mjs`, `tests/organise.test.mjs`).
 - **Floor plan.** The DXF reader, the plan builder and the viewer are in `shared/js` (`dxf.mjs`, `floorplan-*.mjs`, no packages); `lib/plan.mjs` checks every change (`tests/plan.test.mjs`).
 - **Route table.** `lib/routes.mjs` lists every route with its method, path, size limit and body shape; the same list feeds the API docs. Every input is checked on the server, lists are paged and capped, and only declared fields leave.
 - **Storage.** `lib/store.mjs`: one versioned JSON file per profile (schema, migrations, atomic write, one backup copy a day) and a photos folder, inside the Personal user data folder. Writes run one at a time.

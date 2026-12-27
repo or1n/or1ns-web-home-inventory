@@ -1,0 +1,31 @@
+// Strings of the Tidy up advice, compartments and how often things are used; merged into js/i18n-strings.mjs.
+export const ORGANISE_STRINGS = {
+  en: {
+    howOften: "How often you use it", useNone: "Not said", useDaily: "Daily", useWeekly: "Weekly", useMonthly: "Monthly", useRarely: "Rarely",
+    category: "Category", categoryAuto: "Automatic (from the name)", catCables: "Cables and chargers", catTools: "Tools", catDocuments: "Documents", catKitchen: "Kitchen",
+    catClothes: "Clothes and linen", catElectronics: "Electronics", catOffice: "Office", catSports: "Sports", catCleaning: "Cleaning", catMedical: "Medicine and care", catGames: "Games",
+    reach: "How easy to reach", reachNone: "From the place around it", reachEasy: "Easy (knee to eye height)", reachOk: "Bend or stretch", reachHard: "Out of the way",
+    orderTitle: "Order your home", orderIntro: "Say for each thing how often you use it. Often used things go within easy reach, rarely used things out of the way, and one kind of thing in one place.",
+    addCompartments: "Add shelves and drawers to {n} pieces of furniture", compartmentsAdded: "{added} shelves and drawers added to {pieces} pieces of furniture", failCompartments: "Could not add the shelves",
+    unrated: "{n} of {total} things have no “how often” yet.", movesTitle: "Better places", noMoves: "No moves to suggest yet.",
+    moveCloser: "used often: keep within reach", moveAway: "used rarely: free up the easy spot",
+    splitTitle: "Kept in too many places", splitLine: "{category}: in {count} places. Gather it in {keep}.",
+    guideTitle: "Where to keep what", guideEmpty: "Add shelves and drawers first, or say what a box is for.",
+    tipsTitle: "Rules of thumb", tipReach: "Daily things between knee and eye height.", tipHeavy: "Heavy things low, light and bulky things high.",
+    tipNear: "Keep things where you use them.", tipOne: "One home for each kind of thing.", tipStore: "Season and keepsake boxes go to storage.",
+  },
+  nl: {
+    howOften: "Hoe vaak je het gebruikt", useNone: "Niet ingevuld", useDaily: "Dagelijks", useWeekly: "Wekelijks", useMonthly: "Maandelijks", useRarely: "Zelden",
+    category: "Categorie", categoryAuto: "Automatisch (uit de naam)", catCables: "Kabels en opladers", catTools: "Gereedschap", catDocuments: "Documenten", catKitchen: "Keuken",
+    catClothes: "Kleding en linnen", catElectronics: "Elektronica", catOffice: "Kantoor", catSports: "Sport", catCleaning: "Schoonmaak", catMedical: "Medicijnen en verzorging", catGames: "Spellen",
+    reach: "Hoe makkelijk te pakken", reachNone: "Van de plek eromheen", reachEasy: "Makkelijk (knie tot ooghoogte)", reachOk: "Bukken of strekken", reachHard: "Uit de weg",
+    orderTitle: "Je huis ordenen", orderIntro: "Geef per ding aan hoe vaak je het gebruikt. Veelgebruikte spullen binnen handbereik, weinig gebruikte uit de weg, en één soort op één plek.",
+    addCompartments: "Planken en lades toevoegen aan {n} meubels", compartmentsAdded: "{added} planken en lades toegevoegd aan {pieces} meubels", failCompartments: "Planken toevoegen mislukt",
+    unrated: "{n} van {total} dingen hebben nog geen “hoe vaak”.", movesTitle: "Betere plekken", noMoves: "Nog niets om te verplaatsen.",
+    moveCloser: "vaak gebruikt: binnen handbereik leggen", moveAway: "zelden gebruikt: maak de makkelijke plek vrij",
+    splitTitle: "Op te veel plekken", splitLine: "{category}: op {count} plekken. Verzamel het in {keep}.",
+    guideTitle: "Wat je waar bewaart", guideEmpty: "Voeg eerst planken en lades toe, of geef aan waar een doos voor is.",
+    tipsTitle: "Vuistregels", tipReach: "Dagelijkse spullen tussen knie- en ooghoogte.", tipHeavy: "Zware spullen laag, lichte en grote hoog.",
+    tipNear: "Bewaar spullen waar je ze gebruikt.", tipOne: "Eén vaste plek per soort.", tipStore: "Seizoens- en herinneringsdozen naar de berging.",
+  },
+};

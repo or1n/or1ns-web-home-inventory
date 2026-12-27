@@ -2,10 +2,12 @@
 // Drawn with t("key") (js/i18n.mjs, shared/js/i18n-app.mjs); static markup uses data-i18n="key". The user's own data (names, notes) is never translated.
 import { PLAN_STRINGS } from "./i18n-plan-strings.mjs";
 import { VIEW_STRINGS } from "./i18n-view-strings.mjs";
+import { ORGANISE_STRINGS } from "./i18n-organise-strings.mjs";
 export const STRINGS = {
   en: {
     ...PLAN_STRINGS.en,
     ...VIEW_STRINGS.en,
+    ...ORGANISE_STRINGS.en,
     view2d: "2D",
     view3d: "3D",
     zoomIn: "Zoom in",
@@ -200,6 +202,7 @@ export const STRINGS = {
   nl: {
     ...PLAN_STRINGS.nl,
     ...VIEW_STRINGS.nl,
+    ...ORGANISE_STRINGS.nl,
     view2d: "2D",
     view3d: "3D",
     zoomIn: "Inzoomen",

@@ -11,14 +11,15 @@ import { roomView } from "./room3d.mjs";
 import { createPlanPage } from "./plan-page.mjs";
 import { call, profile, photoUrl, getProfiles, makeProfile, uploadPhoto } from "./api.mjs";
 import { t as tl, locale } from "./i18n.mjs";
+import { organiseView, choice, USE_NAME, CATEGORY_NAME, REACH_NAME } from "./organise-view.mjs";
 
 /** @param {string} s @returns {any} */
 const $ = (s) => document.querySelector(s);
 const KIND = { room: "⌂", furniture: "▦", container: "▢" };
 const KIND_NAME = { room: tl("kindRoom"), furniture: tl("kindFurniture"), container: tl("kindContainer") };
 
-/** @type {{ hasPlan: boolean, tab: string, nodes: any[], itemsTotal: number, sel: string | null, detail: any, picked: Set<string>, edit: any, q: string, results: any[] | null, misplaced: any[] | null, suggest: any[], labelFor: string | null, error: any, room: string | null, rot: number }} */
-const S = { tab: "plan", hasPlan: false, nodes: [], itemsTotal: 0, sel: null, detail: null, picked: new Set(), edit: null, q: "", results: null, misplaced: null, suggest: [], labelFor: null, error: null, room: null, rot: -35 };
+/** @type {{ hasPlan: boolean, tab: string, nodes: any[], itemsTotal: number, sel: string | null, detail: any, picked: Set<string>, edit: any, q: string, results: any[] | null, misplaced: any[] | null, advice: any, suggest: any[], labelFor: string | null, error: any, room: string | null, rot: number }} */
+const S = { tab: "plan", hasPlan: false, nodes: [], itemsTotal: 0, sel: null, detail: null, picked: new Set(), edit: null, q: "", results: null, misplaced: null, advice: null, suggest: [], labelFor: null, error: null, room: null, rot: -35 };
 const by = () => new Map(S.nodes.map((n) => [n.id, n]));
 // Places carry a name per language; the page shows that one and keeps the stored name for the edit form.
 const named = (n) => (n ? { ...n, name: displayName(n, locale()), stored: n.name } : n);
@@ -67,9 +68,13 @@ async function openPlanFirst() {
   else planPage.show();
 }
 async function refresh({ sorter = false } = {}) {
-  try { await loadTree(); await loadDetail(); if (sorter || S.tab === "sorter") S.misplaced = (await call("GET", "misplaced")).misplaced; S.error = null; }
+  try { await loadTree(); await loadDetail(); if (sorter || S.tab === "sorter") [S.misplaced, S.advice] = [(await call("GET", "misplaced")).misplaced, await call("GET", "organise")]; S.error = null; }
   catch (e) { S.error = e; }
   render();
+}
+async function addCompartments() {
+  try { const r = await call("POST", "compartments", {}); toast(tl("compartmentsAdded", r), { tone: "good" }); await refresh({ sorter: true }); }
+  catch (e) { fail(e, tl("failCompartments")); }
 }
 async function select(id, tab = "places") {
   S.sel = id; S.tab = tab; S.edit = null; S.picked = new Set(); S.labelFor = null;
@@ -107,11 +112,11 @@ function newNode(parent) {
   S.tab = "places"; render();
 }
 function editNode(n) {
-  S.edit = { type: "node", mode: "edit", id: n.id, draft: { name: n.name, kind: n.kind, parent: n.parent ?? "", location: n.location, tags: n.tags.join(", "), purpose: n.purpose.join(", "), note: n.note || "", photo: n.photo } };
+  S.edit = { type: "node", mode: "edit", id: n.id, draft: { name: n.name, kind: n.kind, parent: n.parent ?? "", location: n.location, tags: n.tags.join(", "), purpose: n.purpose.join(", "), note: n.note || "", photo: n.photo, reach: n.reach || "" } };
   S.tab = "places"; render();
 }
-function newItem(node) { S.edit = { type: "item", mode: "new", draft: { name: "", qty: 1, node: node ?? S.sel ?? "", tags: "", note: "", photo: null } }; S.suggest = []; S.tab = "places"; render(); }
-function editItem(it) { S.edit = { type: "item", mode: "edit", id: it.id, draft: { name: it.name, qty: it.qty, node: it.node, tags: it.tags.join(", "), note: it.note || "", photo: it.photo } }; S.suggest = []; S.tab = "places"; render(); }
+function newItem(node) { S.edit = { type: "item", mode: "new", draft: { name: "", qty: 1, node: node ?? S.sel ?? "", tags: "", note: "", photo: null, use: "", category: "" } }; S.suggest = []; S.tab = "places"; render(); }
+function editItem(it) { S.edit = { type: "item", mode: "edit", id: it.id, draft: { name: it.name, qty: it.qty, node: it.node, tags: it.tags.join(", "), note: it.note || "", photo: it.photo, use: it.use || "", category: it.category || "" } }; S.suggest = []; S.tab = "places"; render(); }
 
 let saving = false;
 async function save() {
@@ -165,11 +170,14 @@ function formView() {
           <option value="">${tl("choose")}</option>${placeOptions((n) => n.id !== e.id && (d.kind !== "furniture" || n.kind !== "container"), d.parent)}</select></label>`}
         ${field(tl("positionHint"), "location")}
         ${field(tl("tagsComma"), "tags")}
-        ${field(tl("purposeHint"), "purpose")}`
+        ${field(tl("purposeHint"), "purpose")}
+        ${d.kind === "room" ? nothing : choice(tl("reach"), REACH_NAME, d.reach, tl("reachNone"), (v) => { d.reach = v; })}`
       : html`
         <label class="field"><span class="field__label">${tl("count")}</span><input class="input" type="number" min="1" max="9999" step="1" .value=${String(d.qty)} @input=${onDraft("qty")}></label>
         <label class="field"><span class="field__label">${tl("whereIsIt")}</span><select class="select" required @change=${onDraft("node")}><option value="">${tl("choose")}</option>${placeOptions(() => true, d.node)}</select></label>
-        ${field(tl("tagsComma"), "tags")}`}
+        ${field(tl("tagsComma"), "tags")}
+        ${choice(tl("howOften"), USE_NAME, d.use, tl("useNone"), (v) => { d.use = v; })}
+        ${choice(tl("category"), CATEGORY_NAME, d.category, tl("categoryAuto"), (v) => { d.category = v; })}`}
       <label class="field wide"><span class="field__label">${tl("note")}</span><textarea class="input" rows="2" maxlength="500" .value=${d.note} @input=${onDraft("note")}></textarea></label>
       <div class="field wide"><span class="field__label">${tl("photoPngJpegOrWebp")}</span>
         <div class="cluster">${d.photo ? html`<img class="photo photo--sm" alt="${tl("photo")}" width="48" height="36" src=${photoUrl(d.photo)}>` : nothing}
@@ -237,7 +245,7 @@ function detailView() {
         <select class="select" id="move-to" aria-label="${tl("moveTheTickedThingsTo")}" ?disabled=${!S.picked.size}><option value="">${tl("moveTo")}</option>${targets}</select>
         <button class="btn btn--sm" type="button" ?disabled=${!S.picked.size} @click=${() => { const to = $("#move-to").value; if (!to) return toast(tl("chooseWhereToMoveThem"), { tone: "warn" }); moveTo([...S.picked], [], to, tl("nThings", { n: S.picked.size })); }}>${tl("move")}</button></div>
       <ul class="items">${repeat(c.items, (i) => i.id, (i) => html`<li class="item"><input type="checkbox" aria-label=${tl("selectName", { name: i.name })} .checked=${S.picked.has(i.id)} @change=${() => togglePick(i.id)}>${thumb(i.photo, i.name)}
-        <div class="item__main"><div class="item__name">${i.name}${i.qty > 1 ? html` <span class="badge badge--sm">× ${i.qty}</span>` : nothing}</div><div class="chips">${i.tags.map((t) => html`<span class="chip chip--pill chip--tag">${t}</span>`)}</div>${i.note ? html`<div class="small muted">${i.note}</div>` : nothing}</div>
+        <div class="item__main"><div class="item__name">${i.name}${i.qty > 1 ? html` <span class="badge badge--sm">× ${i.qty}</span>` : nothing}</div><div class="chips">${i.use ? html`<span class="chip chip--pill chip--accent">${USE_NAME[i.use]}</span>` : nothing}${i.tags.map((t) => html`<span class="chip chip--pill chip--tag">${t}</span>`)}</div>${i.note ? html`<div class="small muted">${i.note}</div>` : nothing}</div>
         <div class="item__actions"><button class="btn btn--sm btn--ghost" type="button" @click=${() => editItem(i)}>${tl("edit")}</button><button class="btn btn--sm btn--danger" type="button" aria-label=${tl("deleteNameLabel", { name: i.name })} @click=${() => remove("item", i.id, i.name)}>✕</button></div></li>`)}</ul>
       ${c.next_cursor ? html`<p class="small muted">${tl("showingSome", { shown: c.items.length, total: c.total })} <button class="btn btn--sm" type="button" @click=${loadMore}>${tl("loadMore")}</button></p>` : nothing}`
       : emptyState({ kind: "none", what: tl("thingsHere2"), hint: tl("pressThingToAddWhat") })}
@@ -316,7 +324,7 @@ function render() {
     <div class=${printing ? "no-print" : ""}>${resultsView()}</div>
     ${labelNode ? html`<section class="ui-card ui-card--pad" aria-label="${tl("label")}"><div class="cluster no-print"><h2 class="grow">${tl("labelFor")} ${labelNode.name}</h2><button class="btn btn--primary btn--sm" type="button" @click=${() => print()}>${tl("print")}</button><button class="btn btn--ghost btn--sm" type="button" @click=${() => { S.labelFor = null; render(); }}>${tl("close")}</button></div>${labelCard(labelNode)}</section>` : nothing}
     ${S.tab === "places" ? html`<div class="layout ${labelNode ? "no-print" : ""}">${treeView()}<div class="stack-lg">${S.edit ? formView() : detailView()}</div></div>` : nothing}
-    ${S.tab === "sorter" ? sorterView() : nothing}
+    ${S.tab === "sorter" ? html`<div class="stack-lg">${organiseView({ advice: S.advice, pathText: (p) => pathNames(p), onAdd: addCompartments, onMove: (m) => moveTo([m.item], [], m.to.id, m.name), onOpen: (id) => select(id) })}${sorterView()}</div>` : nothing}
     ${S.tab === "labels" ? labelsView() : nothing}
     ${S.tab === "plan" ? planPage.el : nothing}
     ${S.tab === "3d" ? roomsView() : nothing}${S.tab === "3d" && S.detail ? html`<div class="stack-lg">${detailView()}</div>` : nothing}`, app);
