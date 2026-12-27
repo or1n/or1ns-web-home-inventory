@@ -4,6 +4,7 @@ import { ask } from "/shared/js/dialog.mjs";
 import { toast, initFeedback } from "/shared/js/feedback.mjs";
 import { startLoad } from "/shared/js/loader.mjs";
 import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
+import { displayName } from "/shared/js/display-name.mjs";
 import { qrMatrix, qrPath } from "/shared/js/qr.mjs";
 import { holds } from "./holds.mjs";
 import { roomView } from "./room3d.mjs";
@@ -16,9 +17,12 @@ const $ = (s) => document.querySelector(s);
 const KIND = { room: "⌂", furniture: "▦", container: "▢" };
 const KIND_NAME = { room: tl("kindRoom"), furniture: tl("kindFurniture"), container: tl("kindContainer") };
 
-/** @type {{ tab: string, nodes: any[], itemsTotal: number, sel: string | null, detail: any, picked: Set<string>, edit: any, q: string, results: any[] | null, misplaced: any[] | null, suggest: any[], labelFor: string | null, error: any, room: string | null, rot: number }} */
-const S = { tab: "places", nodes: [], itemsTotal: 0, sel: null, detail: null, picked: new Set(), edit: null, q: "", results: null, misplaced: null, suggest: [], labelFor: null, error: null, room: null, rot: -35 };
+/** @type {{ hasPlan: boolean, tab: string, nodes: any[], itemsTotal: number, sel: string | null, detail: any, picked: Set<string>, edit: any, q: string, results: any[] | null, misplaced: any[] | null, suggest: any[], labelFor: string | null, error: any, room: string | null, rot: number }} */
+const S = { tab: "plan", hasPlan: false, nodes: [], itemsTotal: 0, sel: null, detail: null, picked: new Set(), edit: null, q: "", results: null, misplaced: null, suggest: [], labelFor: null, error: null, room: null, rot: -35 };
 const by = () => new Map(S.nodes.map((n) => [n.id, n]));
+// Places carry a name per language; the page shows that one and keeps the stored name for the edit form.
+const named = (n) => (n ? { ...n, name: displayName(n, locale()), stored: n.name } : n);
+const pathNames = (path) => path.map((p) => displayName(p, locale())).join(" › ");
 const status = (t) => { const el = $("#status"); if (el) el.textContent = t; };
 const timers = /** @type {Record<string, any>} */ ({});
 const later = (key, ms, fn) => { clearTimeout(timers[key]); timers[key] = setTimeout(fn, ms); };
@@ -35,7 +39,7 @@ function flat() {
 }
 const pathText = (id) => { const m = by(), out = []; for (let n = m.get(id), g = 0; n && g < 50; n = m.get(n.parent), g++) out.unshift(n.name); return out.join(" › "); };
 
-async function loadTree() { const t = await call("GET", "tree"); S.nodes = t.nodes; S.itemsTotal = t.items; }
+async function loadTree() { const t = await call("GET", "tree"); S.nodes = t.nodes.map(named); S.itemsTotal = t.items; }
 // Only the newest selection and search are shown: a slow answer for an earlier one is dropped.
 let loading = 0, searching = 0;
 async function loadDetail() {
@@ -43,7 +47,7 @@ async function loadDetail() {
   S.detail = null;
   if (!S.sel || !by().has(S.sel)) { S.sel = null; return; }
   const detail = await call("GET", `nodes/${S.sel}`);
-  if (turn === loading) S.detail = detail;
+  if (turn === loading) S.detail = { ...detail, node: named(detail.node), path: detail.path.map(named), children: detail.children.map(named) };
 }
 async function loadMore() {
   const d = S.detail;
@@ -54,12 +58,13 @@ async function loadMore() {
   } catch (e) { fail(e, tl("loadMore")); }
   render();
 }
-// with a floor plan and no places yet, the plan is what there is to see: open it once
+// The home in 3D is the start page; a scanned label opens its box, and a profile without a plan but with places opens those.
 let opened = false;
 async function openPlanFirst() {
   if (opened) return; opened = true;
-  if (S.nodes.length || new URLSearchParams(location.search).get("box")) return;
-  try { if ((await call("GET", "plan")).plan?.rooms?.length) { S.tab = "plan"; planPage.show(); } } catch { /* the places tab stays */ }
+  try { S.hasPlan = !!(await call("GET", "plan")).plan?.rooms?.length; } catch { /* no plan to show */ }
+  if (new URLSearchParams(location.search).get("box") || (!S.hasPlan && S.nodes.length)) S.tab = "places";
+  else planPage.show();
 }
 async function refresh({ sorter = false } = {}) {
   try { await loadTree(); await loadDetail(); if (sorter || S.tab === "sorter") S.misplaced = (await call("GET", "misplaced")).misplaced; S.error = null; }
@@ -86,7 +91,7 @@ function onSearch(e) {
     let results = [];
     try { results = (await call("GET", `search?q=${encodeURIComponent(S.q)}`)).results; } catch (err) { if (turn === searching) fail(err, tl("failSearch")); }
     if (turn !== searching) return;
-    S.results = results;
+    S.results = results.map((r) => ({ ...(r.type === "item" ? r : named(r)), path: r.path.map(named) }));
     render();
   });
 }
@@ -117,12 +122,15 @@ async function save() {
   try {
     if (type === "node") {
       d.parent = d.parent || null;
+      // an unchanged name is sent as it is stored, so the translation stays linked
+      const was = by().get(id);
+      if (was && d.name === was.name) d.name = was.stored;
       const r = mode === "new" ? await call("POST", "nodes", d) : await call("PUT", `nodes/${id}`, d);
       S.sel = r.node.id; toast(mode === "new" ? tl("added", { name: r.node.name }) : tl("saved"), { tone: "good" });
     } else {
       d.qty = Number(d.qty);
       const r = mode === "new" ? await call("POST", "items", d) : await call("PUT", `items/${id}`, d);
-      toast(mode === "new" ? tl("addedTo", { name: r.item.name, path: r.path.map((p) => p.name).join(" › ") }) : tl("saved"), { tone: "good" });
+      toast(mode === "new" ? tl("addedTo", { name: r.item.name, path: pathNames(r.path) }) : tl("saved"), { tone: "good" });
       S.sel = r.item.node;
     }
     S.edit = null; await refresh(); status(tl("saved") + " " + new Date().toLocaleTimeString(locale()));
@@ -169,7 +177,7 @@ function formView() {
           ${d.photo ? html`<button class="btn btn--ghost btn--sm" type="button" @click=${() => { d.photo = null; render(); }}>${tl("removePhoto")}</button>` : nothing}</div></div>
     </div>
     ${!isNode && e.mode === "new" && d.name.trim() ? html`<div class="suggest" aria-live="polite"><b>${tl("chestSorter")}</b>
-      ${S.suggest.length ? S.suggest.map((s) => html`<button class="btn btn--sm" type="button" title=${s.why.join("; ")} @click=${() => { d.node = s.id; render(); }}>${tl("putIn")} ${s.path.map((p) => p.name).join(" › ")}</button>`) : html`<span class="muted small">${tl("noContainerFitsYetGive")}</span>`}</div>` : nothing}
+      ${S.suggest.length ? S.suggest.map((s) => html`<button class="btn btn--sm" type="button" title=${s.why.join("; ")} @click=${() => { d.node = s.id; render(); }}>${tl("putIn")} ${pathNames(s.path)}</button>`) : html`<span class="muted small">${tl("noContainerFitsYetGive")}</span>`}</div>` : nothing}
     <div class="cluster cluster--end"><button class="btn btn--primary" type="submit">${tl("save")}</button><button class="btn btn--ghost" type="button" @click=${() => { S.edit = null; render(); }}>${tl("cancel")}</button></div>
   </form>`;
 }
@@ -187,7 +195,7 @@ async function remove(kind, id, name, extra = "") {
 }
 async function moveTo(items, nodes, to, label) {
   status(tl("moving"));
-  try { const r = await call("POST", "move", { items, nodes, to }); toast(tl("movedTo", { label, path: r.path.map((p) => p.name).join(" › ") }), { tone: "good" }); S.picked = new Set(); await refresh(); status(tl("moved")); }
+  try { const r = await call("POST", "move", { items, nodes, to }); toast(tl("movedTo", { label, path: pathNames(r.path) }), { tone: "good" }); S.picked = new Set(); await refresh(); status(tl("moved")); }
   catch (e) { fail(e, tl("failMove")); }
 }
 const togglePick = (id) => { S.picked.has(id) ? S.picked.delete(id) : S.picked.add(id); render(); };
@@ -231,7 +239,7 @@ function detailView() {
       <ul class="items">${repeat(c.items, (i) => i.id, (i) => html`<li class="item"><input type="checkbox" aria-label=${tl("selectName", { name: i.name })} .checked=${S.picked.has(i.id)} @change=${() => togglePick(i.id)}>${thumb(i.photo, i.name)}
         <div class="item__main"><div class="item__name">${i.name}${i.qty > 1 ? html` <span class="badge badge--sm">× ${i.qty}</span>` : nothing}</div><div class="chips">${i.tags.map((t) => html`<span class="chip chip--pill chip--tag">${t}</span>`)}</div>${i.note ? html`<div class="small muted">${i.note}</div>` : nothing}</div>
         <div class="item__actions"><button class="btn btn--sm btn--ghost" type="button" @click=${() => editItem(i)}>${tl("edit")}</button><button class="btn btn--sm btn--danger" type="button" aria-label=${tl("deleteNameLabel", { name: i.name })} @click=${() => remove("item", i.id, i.name)}>✕</button></div></li>`)}</ul>
-      ${c.next_cursor ? html`<p class="small muted">${tl("showingTheFirst")} ${c.items.length} of ${c.total} ${tl("thingsHere")} <button class="btn btn--sm" type="button" @click=${loadMore}>${tl("loadMore")}</button></p>` : nothing}`
+      ${c.next_cursor ? html`<p class="small muted">${tl("showingSome", { shown: c.items.length, total: c.total })} <button class="btn btn--sm" type="button" @click=${loadMore}>${tl("loadMore")}</button></p>` : nothing}`
       : emptyState({ kind: "none", what: tl("thingsHere2"), hint: tl("pressThingToAddWhat") })}
   </section>`;
 }
@@ -260,7 +268,7 @@ function sorterView() {
     <p class="small muted">${tl("tellABoxWhatIt")}</p>
     <div class="cluster cluster--end no-print"><button class="btn btn--sm" type="button" @click=${() => refresh({ sorter: true })}>${tl("checkAgain")}</button></div>
     ${m === null ? html`<p class="muted">${tl("checking")}</p>` : m.length ? html`<ul class="results">${m.map((x) => html`<li class="result"><span class="kind" aria-hidden="true">⇄</span>
-      <div><b>${x.name}</b><div class="path">${tl("nowIn")} ${x.from.map((p) => p.name).join(" › ")}</div><div class="path">${tl("fitsBetterIn")} <b>${x.to.path.map((p) => p.name).join(" › ")}</b> (${x.why.join("; ")})</div></div>
+      <div><b>${x.name}</b><div class="path">${tl("nowIn")} ${pathNames(x.from)}</div><div class="path">${tl("fitsBetterIn")} <b>${pathNames(x.to.path)}</b> (${x.why.join("; ")})</div></div>
       <button class="btn btn--sm" type="button" @click=${() => moveTo([x.item], [], x.to.id, x.name)}>${tl("moveItThere")}</button></li>`)}</ul>`
       : emptyState({ kind: "none", what: tl("misplacedThings"), hint: tl("everythingWithAClearFit") })}</section>`;
 }
@@ -297,10 +305,11 @@ function render() {
   const app = $("#app");
   const printing = S.tab === "labels" || !!S.labelFor;
   const labelNode = S.labelFor ? S.nodes.find((n) => n.id === S.labelFor) : null;
-  const tabs = [["places", tl("tabPlaces")], ["sorter", tl("tabSorter")], ["labels", tl("tabLabels")], ["3d", tl("tab3d")], ["plan", tl("tabPlan")]];
+  // Without a floor plan the block view of the places stands in for the 3D home.
+  const tabs = [["plan", tl("tabPlan")], ["places", tl("tabPlaces")], ["sorter", tl("tabSorter")], ["labels", tl("tabLabels")], ...(S.hasPlan ? [] : [["3d", tl("tab3d")]])];
   draw(html`
-    <section class="ui-card ui-card--pad no-print"><div class="cluster"><label class="field grow"><span class="field__label">${tl("whereIsMy")}</span><input id="q" class="input" type="search" placeholder="${tl("typeAThingOrA")}" .value=${S.q} @input=${onSearch} autocomplete="off"></label>
-      <div class="tabs-bar" role="group" aria-label="${tl("views")}">${tabs.map(([k, n]) => html`<button class="btn btn--sm" type="button" aria-pressed=${S.tab === k ? "true" : "false"} @click=${async () => { S.tab = k; if (k === "plan") planPage.show(); if (k === "sorter" && !S.misplaced) await refresh({ sorter: true }); else render(); }}>${n}</button>`)}</div></div>
+    <section class="ui-card ui-card--pad no-print"><div class="cluster"><nav class="tabs-bar" aria-label="${tl("views")}">${tabs.map(([k, n]) => html`<button class="btn" type="button" aria-current=${S.tab === k ? "page" : "false"} aria-pressed=${S.tab === k ? "true" : "false"} @click=${async () => { S.tab = k; if (k === "plan") planPage.show(); if (k === "sorter" && !S.misplaced) await refresh({ sorter: true }); else render(); }}>${n}</button>`)}</nav>
+      <input id="q" class="input grow home-search" type="search" aria-label="${tl("whereIsMy")}" placeholder="${tl("whereIsMy")} ${tl("typeAThingOrA")}" .value=${S.q} @input=${onSearch} autocomplete="off"></div>
       <p class="small muted">${S.nodes.length} ${tl("places2")} ${S.itemsTotal} ${tl("things")}${profile !== "main" ? ` · ${tl("profileName", { name: profile })}` : ""}</p></section>
     ${profile === "jane-doe" ? html`<section class="ui-card ui-card--pad no-print"><div class="cluster"><p class="grow">${tl("exampleProfile")}</p><button class="btn btn--primary btn--sm" type="button" @click=${() => goProfile("main")}>${tl("startMyOwn")}</button></div></section>` : nothing}
     ${S.error ? errorBanner({ message: tl("couldNotLoad"), error: S.error, onRetry: () => refresh() }) : nothing}
@@ -330,9 +339,9 @@ async function start() {
   initFeedback();
   const load = startLoad({ label: tl("loadingHomeInventory") });
   try {
-    load.step("Reading the profiles", 0, 3); await drawProfiles();
-    load.step("Reading rooms and places", 1, 3); await loadTree();
-    load.step("Opening the place", 2, 3);
+    load.step(tl("stepProfiles"), 0, 3); await drawProfiles();
+    load.step(tl("stepPlaces"), 1, 3); await loadTree();
+    load.step(tl("stepOpen"), 2, 3);
     const want = new URLSearchParams(location.search).get("box");
     if (want && by().has(want)) S.sel = want; else { if (want) toast(tl("thatLabelPointsAtA"), { tone: "warn" }); S.sel = S.nodes.find((n) => n.kind === "room")?.id ?? null; }
     await loadDetail(); await openPlanFirst(); load.done();

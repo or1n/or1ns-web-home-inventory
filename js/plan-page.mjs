@@ -5,27 +5,42 @@ import { ask } from "/shared/js/dialog.mjs";
 import { toast } from "/shared/js/feedback.mjs";
 import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
 import { createFloorPlanViewer } from "/shared/js/floorplan-view.mjs";
+import { segmented } from "/shared/js/segmented.mjs";
+import { displayName } from "/shared/js/display-name.mjs";
 import { call } from "./api.mjs";
 import { createFurniturePanel } from "./plan-furniture.mjs";
 import { createRoomEditor } from "./plan-rooms.mjs";
 import { t as tl, locale } from "./i18n.mjs";
 
 const MAX_BYTES = 2 * 1024 * 1024;
+const VIEW_KEY = "home-inventory.plan-view";
+/** How the plan was last looked at (walls, doors, rooms…); 3D the first time. */
+function savedView() {
+  try { const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}"); return { mode: "3d", ...v, focus: Array.isArray(v.focus) ? v.focus : [], zoom: 1, panX: 0, panY: 0 }; }
+  catch { return { mode: "3d" }; }
+}
 
 /** @param {{ nodes: () => any[], openPlace: (id: string) => void, reload: () => Promise<void>, status: (t: string) => void }} app */
 export function createPlanPage(app) {
   const host = document.createElement("div");
-  /** @type {{ data: any, room: string | null, piece: string | null, form: any, error: any, busy: boolean }} */
-  const P = { data: null, room: null, piece: null, form: null, error: null, busy: false };
+  /** @type {{ data: any, room: string | null, piece: string | null, form: any, error: any, busy: boolean, side: string }} */
+  const P = { data: null, room: null, piece: null, form: null, error: null, busy: false, side: "rooms" };
   const num = (v) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(v);
-  const roomText = (r) => [r.name, `${num(r.area)} m²${r.confirmed ? "" : " ?"}`];
+  const named = (x) => displayName(x, locale());
+  const roomText = (r) => [named(r), `${num(r.area)} m²${r.confirmed ? "" : " ?"}`];
   const viewer = createFloorPlanViewer({
-    labels: { flat: tl("view2d"), solid: tl("view3d"), zoomIn: tl("zoomIn"), zoomOut: tl("zoomOut"), top: tl("topView"), reset: tl("resetView"), fixtures: tl("fittings"), low: tl("lowWalls"), view: tl("floorPlan") },
+    labels: {
+      flat: tl("view2d"), solid: tl("view3d"), mode: tl("viewMode"), walls: tl("walls"), wallsFull: tl("wallsFull"), wallsHalf: tl("wallsHalf"), wallsGlass: tl("wallsGlass"), wallsOff: tl("wallsOff"),
+      doors: tl("doors"), doorsShow: tl("doorsShow"), doorsGlass: tl("doorsGlass"), doorsOff: tl("doorsOff"), show: tl("show"), fittings: tl("fittings"), furniture: tl("furniture"),
+      zoomIn: tl("zoomIn"), zoomOut: tl("zoomOut"), top: tl("topView"), reset: tl("resetView"), fullscreen: tl("fullScreen"), rooms: tl("rooms"), allRooms: tl("allRooms"), view: tl("floorPlan"),
+    },
+    camera: savedView(),
+    onCamera: (cam) => { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ mode: cam.mode, yaw: cam.yaw, pitch: cam.pitch, walls: cam.walls, doors: cam.doors, items: cam.items, fixtures: cam.fixtures, focus: cam.focus })); } catch { /* storage is full or off */ } },
     roomText,
-    pieceText: (f) => (things(f.node) ? `${f.name} (${things(f.node)})` : f.name),
-    onRoom: (id) => { P.room = id; P.piece = null; P.form = null; render(); },
-    onFurniture: (id) => furniture.edit(P.data.furniture.find((f) => f.id === id)),
-    onMove: (id, x, y) => furniture.move(id, x, y),
+    pieceText: (f) => (things(f.node) ? `${named(f)} (${things(f.node)})` : named(f)),
+    onRoom: (id) => { P.room = id; P.piece = null; P.form = null; P.side = "rooms"; render(); },
+    onFurniture: (id) => { P.side = "furniture"; furniture.edit(P.data.furniture.find((f) => f.id === id)); },
+    onMove: (id, x, y) => { P.side = "furniture"; furniture.move(id, x, y); },
   });
 
   async function load() {
@@ -61,7 +76,7 @@ export function createPlanPage(app) {
     if (r) toast(tl("planImported", { rooms: r.rooms, doors: r.doors }), { tone: "good" });
   }
 
-  const roomName = (id) => P.data.plan.rooms.find((r) => r.id === id)?.name ?? null;
+  const roomName = (id) => { const room = P.data.plan.rooms.find((r) => r.id === id); return room ? named(room) : null; };
   function doorName(d) {
     const [a, b] = d.between.map(roomName);
     if (a && a === b) return tl("cupboardIn", { room: a });
@@ -86,9 +101,9 @@ export function createPlanPage(app) {
     for (let id = node, hops = 0; id && hops < 20; id = app.nodes().find((n) => n.id === id)?.parent, hops++) {
       const piece = P.data.furniture.find((f) => f.node === id);
       const room = P.data.plan.rooms.find((r) => r.node === id);
-      if (piece) { furniture.edit(piece); viewer.show([piece.x, piece.y]); return true; }
+      if (piece) { P.side = "furniture"; furniture.edit(piece); viewer.show([piece.x, piece.y]); return true; }
       if (room) {
-        P.room = room.id; P.piece = null; P.form = null; render();
+        P.room = room.id; P.piece = null; P.form = null; P.side = "rooms"; render();
         viewer.show(/** @type {[number, number]} */ ([0, 1].map((i) => room.poly.reduce((s, p) => s + p[i], 0) / room.poly.length)));
         return true;
       }
@@ -105,9 +120,9 @@ export function createPlanPage(app) {
     const list = P.data.plan.rooms, room = list.find((r) => r.id === P.room);
     return html`<section class="ui-card ui-card--pad" aria-label=${tl("rooms")}><div class="cluster"><h2 class="grow">${tl("rooms")}</h2>${rooms.addButton()}</div>
       <div class="ui-stack">${list.map((r) => html`<button type="button" class="btn btn--sm plan-pick" aria-pressed=${r.id === P.room ? "true" : "false"} @click=${() => { P.room = r.id === P.room ? null : r.id; P.piece = null; P.form = null; render(); }}>
-        <span class="grow">${r.name}</span><span>${num(r.area)} m²</span>${r.confirmed ? nothing : html`<span class="badge badge--sm badge--warn">${tl("notMeasured")}</span>`}</button>`)}</div>
-      ${room ? html`<div class="plan-detail"><h3>${room.name}</h3>
-        ${rooms.isAdded(room.id) ? rooms.of(room.id) : html`<label class="field"><span class="field__label">${tl("areaM2")}</span><input class="input" type="number" min="0.1" step="0.1" .value=${String(room.area)} @change=${(e) => send("PUT", `plan/rooms/${room.id}`, { area: e.target.value }, tl("saved"))}></label>`}
+        <span class="grow">${named(r)}</span><span>${num(r.area)} m²</span>${r.confirmed ? nothing : html`<span class="badge badge--sm badge--warn">${tl("notMeasured")}</span>`}</button>`)}</div>
+      ${room ? html`<div class="plan-detail"><h3>${named(room)}</h3>
+        ${rooms.isAdded(room.id) ? rooms.of(room.id) : html`${rooms.rename(room)}<label class="field"><span class="field__label">${tl("areaM2")}</span><input class="input" type="number" min="0.1" step="0.1" .value=${String(room.area)} @change=${(e) => send("PUT", `plan/rooms/${room.id}`, { area: e.target.value }, tl("saved"))}></label>`}
         <label class="check"><input type="checkbox" .checked=${room.confirmed} @change=${(e) => send("PUT", `plan/rooms/${room.id}`, { confirmed: e.target.checked }, tl("saved"))}> ${tl("measured")}</label>
         <div class="cluster"><button class="btn btn--sm" type="button" @click=${() => openPlace("room", room.id)}>${tl("thingsInRoom", { n: things(room.node) })}</button></div></div>` : nothing}</section>`;
   }
@@ -126,6 +141,13 @@ export function createPlanPage(app) {
         <button class="btn btn--sm btn--primary" type="submit">${tl("save")}</button></form></section>`;
   }
 
+  function sidePanel() {
+    const tabs = segmented({ label: tl("sidePanel"), showLabel: false, value: P.side, onChange: (v) => { P.side = v; render(); },
+      options: [["rooms", tl("rooms")], ["furniture", tl("furniture")], ["home", tl("sideHome")]].map(([value, text]) => ({ value, text, title: text })) });
+    return html`<div class="plan-side">${tabs}${P.side === "rooms" ? roomsPanel() : P.side === "furniture" ? furniture.panel()
+      : html`${doorsPanel()}${heightsPanel()}<section class="ui-card ui-card--pad">${importControl()}</section>`}</div>`;
+  }
+
   function render() {
     const d = P.data;
     if (d?.plan) viewer.update({ plan: d.plan, heights: d.settings, furniture: d.furniture, room: P.room, piece: P.piece });
@@ -133,8 +155,8 @@ export function createPlanPage(app) {
       ${!d ? html`<p class="muted">${tl("checking")}</p>`
         : !d.plan ? html`<section class="ui-card ui-card--pad"><h2>${tl("floorPlan")}</h2>${emptyState({ kind: "none", what: tl("floorPlanWord"), hint: tl("importHint") })}${importControl()}</section>`
         : html`<div class="plan-layout">
-          <section class="ui-card ui-card--pad" aria-label=${tl("floorPlan")}><h2>${tl("floorPlan")}</h2>${viewer.el}<p class="small muted">${tl("planHelp")} ${tl("snapHelp")}</p>${importControl()}</section>
-          <div class="plan-side">${roomsPanel()}${furniture.panel()}${doorsPanel()}${heightsPanel()}</div></div>`}`, host);
+          <section class="ui-card ui-card--pad plan-stage" aria-label=${tl("floorPlan")}>${viewer.el}<details><summary class="small muted">${tl("howTo")}</summary><p class="small muted">${tl("planHelp")} ${tl("snapHelp")}</p></details></section>
+          ${sidePanel()}</div>`}`, host);
   }
 
   return { el: host, show: load, locate };
