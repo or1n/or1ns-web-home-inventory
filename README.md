@@ -76,7 +76,7 @@ Wide screens: the same page at 1440 and 3840 wide.
 `POST /api/plan/furniture/import?profile=<name>` with `{ "pieces": [ ... ] }` (up to 400, after the drawing is imported). Each piece: `name`, `room` (the room's name), `x`, `y` (mm, centre on the plan), and optionally `kind`, `material`, `width`, `depth`, `height`, `z` (mm), `rotation` (degrees). Missing values come from the kind. Name plus room is the key, so sending it again updates instead of adding; any error saves nothing. Every piece gets a place in the inventory.
 
 ```powershell
-curl.exe -X POST "http://localhost:8780/home-inventory/api/plan/furniture/import?profile=my-home" -H "x-home-inventory-app: 1" -H "Content-Type: application/json" --data-binary "@furniture.json"
+curl.exe -X POST "http://localhost:<port>/home-inventory/api/plan/furniture/import?profile=my-home" -H "x-home-inventory-app: 1" -H "Content-Type: application/json" --data-binary "@furniture.json"
 ```
 
 ## How it is built
@@ -86,7 +86,7 @@ curl.exe -X POST "http://localhost:8780/home-inventory/api/plan/furniture/import
 | Layer | How |
 | --- | --- |
 | **Front end** | Plain ES modules drawn with lit-html; Trusted Types and a strict Content-Security-Policy; styling from the shared library only; flat theme, English and Dutch |
-| **Back end** | Personal suite server on port 8780, plain `node:http`, no packages |
+| **Back end** | Local Personal suite server, plain `node:http`, no packages |
 | **Data** | One versioned JSON file per profile with migrations and a daily backup; photos in a folder beside it |
 | **Speed** | Fingerprinted files cached for a year, ETag revalidation (304), gzip and brotli |
 | **Safety** | Shared server guard: security headers, cross-site write check, rate limit with timed blocks; uploads checked by content and size and given random names |
@@ -104,7 +104,7 @@ curl.exe -X POST "http://localhost:8780/home-inventory/api/plan/furniture/import
 
 Needs Windows 11 or any OS with **Node 26**, inside the [web apps checkout](https://github.com/or1n/or1ns-web-apps) (it provides `shared/`).
 
-Double-click `Start Home Inventory.cmd`, or start the Personal suite, then open `http://localhost:8780/home-inventory/`:
+Double-click `Start Home Inventory.cmd`, or start the Personal suite, then open `http://localhost:<port>/home-inventory/`:
 
 ```powershell
 node personal/tray/server.mjs
