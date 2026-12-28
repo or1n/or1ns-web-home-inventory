@@ -1,5 +1,6 @@
 // The furniture and contents table under the floor plan: totals per room, a sortable and filterable list, CSV and print / PDF.
 import { html, live } from "/shared/js/view.mjs";
+import { choiceFilter } from "/shared/js/choice-filter.mjs";
 import { tableView } from "/shared/js/table-view.mjs";
 import { filterRows } from "/shared/js/table-math.mjs";
 import { toCsv } from "/shared/js/csv.mjs";
@@ -69,9 +70,9 @@ export function createContentsPanel({ P, nodes, render }) {
       <div class="table-wrap"><table class="ui-table"><thead><tr><th scope="col">${tl("ctRoom")}</th>${["ctPieces", "ctArea", "ctVolume", "ctThings"].map((k) => html`<th scope="col" class="num">${tl(k)}</th>`)}</tr></thead>
         <tbody>${roomTotals(list).map((g) => html`<tr><td>${g.room}</td><td class="num">${num(g.pieces)}</td><td class="num">${num(g.area)}</td><td class="num">${num(g.volume)}</td><td class="num">${num(g.things)}</td></tr>`)}</tbody>
         <tfoot><tr><th scope="row">${tl("ctTotal")}</th><td class="num">${num(sum.pieces)}</td><td class="num">${num(sum.area)}</td><td class="num">${num(sum.volume)}</td><td class="num">${num(sum.things)}</td></tr></tfoot></table></div>
-      <div class="filters"><label class="field"><span class="field__label">${tl("ctSearch")}</span><input class="input" type="search" .value=${live(state.q)} @input=${(e) => { state.q = e.target.value; render(); }}></label>
-        <label class="field"><span class="field__label">${tl("ctRoom")}</span><select class="select" @change=${(e) => { state.room = e.target.value === "*" ? null : e.target.value; render(); }}>
-          <option value="*" .selected=${live(state.room === null)}>${tl("ctAllRooms")}</option>${rooms.map((g) => html`<option value=${g.roomId} .selected=${live(state.room === g.roomId)}>${g.room}</option>`)}</select></label></div>
+      <div class="filters"><label class="field"><span class="field__label">${tl("ctSearch")}</span><input class="input" type="search" .value=${live(state.q)} @input=${(e) => { state.q = e.target.value; render(); }}></label></div>
+      ${choiceFilter({ label: tl("ctRoom"), all: tl("ctAllRooms"), multi: false, chosen: state.room === null ? [] : [state.room], options: rooms.map((g) => ({ value: g.roomId, label: g.room, count: g.pieces })),
+        onChange: ([id]) => { state.room = id ?? null; render(); } })}
       <div data-sort-bound @click=${onSort}>${tableView({ columns: columns(), rows: list, sort: state.sort, filters: false, windowed: false, fit: false, empty: tl("ctNone") })}</div>
       <p class="small muted">${tl("ctSizeNote")}</p></section>`;
   }
