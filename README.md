@@ -17,17 +17,13 @@
 
 Screenshots use an invented flat, profile `jane-doe`; dark theme.
 
-<details>
-<summary><b>More screenshots (2)</b></summary>
-<br>
+### More screenshots
 
 Wide screens: the same page at 1440 and 3840 wide.
 
 <img src="docs/screenshots/home-inventory-1440.png" width="900" alt="Home Inventory">
 
 <img src="docs/screenshots/home-inventory-3840.png" width="900" alt="Home Inventory">
-
-</details>
 
 ## Features
 
@@ -45,9 +41,7 @@ Wide screens: the same page at 1440 and 3840 wide.
 | **Photos** | PNG, JPEG or WebP, up to 2 MB. The type is read from the file's first bytes, not from what the browser says; larger pictures are made smaller in the browser first. Pictures nobody uses any more are removed. |
 | **Profiles and your own data** | A fresh clone needs no real data: with no home saved yet the page opens the example profile **jane-doe** (a made-up flat with invented things, shipped in the code). |
 
-<details>
-<summary><b>Feature screenshots (7)</b></summary>
-<br>
+### Feature screenshots
 
 **Where is my X**
 
@@ -77,8 +71,6 @@ Wide screens: the same page at 1440 and 3840 wide.
 
 <img src="docs/screenshots/f7-furniture.png" width="900" alt="Furniture panel beside the floor plan">
 
-</details>
-
 ## Import furniture in one go
 
 `POST /api/plan/furniture/import?profile=<name>` with `{ "pieces": [ ... ] }` (up to 400, after the drawing is imported). Each piece: `name`, `room` (the room's name), `x`, `y` (mm, centre on the plan), and optionally `kind`, `material`, `width`, `depth`, `height`, `z` (mm), `rotation` (degrees). Missing values come from the kind. Name plus room is the key, so sending it again updates instead of adding; any error saves nothing. Every piece gets a place in the inventory.
@@ -100,17 +92,13 @@ curl.exe -X POST "http://localhost:8780/home-inventory/api/plan/furniture/import
 | **Safety** | Shared server guard: security headers, cross-site write check, rate limit with timed blocks; uploads checked by content and size and given random names |
 | **Quality** | `node:test` files next to the code; type check, lint, raw-HTML and secret scan before every release |
 
-<details>
-<summary><b>Coding notes</b></summary>
-<br>
+### Coding notes
 
 - **Rules without a server or a screen.** `lib/model.mjs` holds the tree rules (no loops, furniture never inside a box), search, move and the sorter; `lib/compartments.mjs` and `lib/organise.mjs` hold the shelves and the ordering advice, each tested alone (`tests/model.test.mjs`, `tests/organise.test.mjs`).
 - **Floor plan.** The DXF reader, the plan builder and the viewer are in `shared/js` (`dxf.mjs`, `floorplan-*.mjs`, no packages); `lib/plan.mjs` checks every change (`tests/plan.test.mjs`).
 - **Route table.** `lib/routes.mjs` lists every route with its method, path, size limit and body shape; the same list feeds the API docs. Every input is checked on the server, lists are paged and capped, and only declared fields leave.
 - **Storage.** `lib/store.mjs`: one versioned JSON file per profile (schema, migrations, atomic write, one backup copy a day) and a photos folder, inside the Personal user data folder. Writes run one at a time.
 - **No build step, no packages:** lit-html through `shared/js/view.mjs`, the shared loader (ring, percent, time left, what it is reading) and data states, `css/home-inventory.css` for what shared does not have.
-
-</details>
 
 ## Run
 
