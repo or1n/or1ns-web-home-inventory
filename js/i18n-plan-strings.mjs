@@ -1,6 +1,7 @@
 // Floor plan strings, merged into the page strings (js/i18n-strings.mjs).
 export const PLAN_STRINGS = {
   en: {
+    lib_render: "Render", lib_turn: "Turn it in 3D", lib_loading: "Loading the model", lib_failed: "The model could not be loaded", lib_views: "Views", lib_picture: "Render of {name}", lib_measured: "Sizes: measured", lib_maker: "Sizes: from the maker", lib_estimated: "Sizes: estimated",
     serverAnswered: "The server answered {status}", profileNotMade: "Could not make the profile", pickPicture: "Pick a PNG, JPEG or WebP picture",
     shrinkingPicture: "Making the picture smaller", shrinkFailed: "Could not shrink the picture", pictureStillBig: "The picture is still bigger than 2 MB", uploading: "Uploading",
     tabPlan: "My home", floorPlan: "Floor plan", floorPlanWord: "a floor plan",
@@ -12,6 +13,7 @@ export const PLAN_STRINGS = {
     fp_front: "Front view", fp_iso: "Corner view", fp_home: "Home view", fp_saveHome: "Save as home view", fp_zoomSelected: "Zoom to selection (F)", fp_dims: "Sizes", fp_measure: "Measure (M)", fp_total: "Total", fp_openDoors: "Open all doors", fp_showAll: "Show all pieces", fp_selected: "Selected piece", fp_turnLeft: "Turn left 90°", fp_turnRight: "Turn right 90°", fp_info: "Info", fp_hide: "Hide", fp_only: "Only this", redoMove: "Redo",
   },
   nl: {
+    lib_render: "Weergave", lib_turn: "Draai in 3D", lib_loading: "Model laden", lib_failed: "Het model kon niet worden geladen", lib_views: "Aanzichten", lib_picture: "Weergave van {name}", lib_measured: "Maten: gemeten", lib_maker: "Maten: van de fabrikant", lib_estimated: "Maten: geschat",
     serverAnswered: "De server antwoordde {status}", profileNotMade: "Kon het profiel niet maken", pickPicture: "Kies een PNG-, JPEG- of WebP-foto",
     shrinkingPicture: "Foto kleiner maken", shrinkFailed: "Kon de foto niet verkleinen", pictureStillBig: "De foto is nog steeds groter dan 2 MB", uploading: "Uploaden",
     tabPlan: "Mijn woning", floorPlan: "Plattegrond", floorPlanWord: "een plattegrond",

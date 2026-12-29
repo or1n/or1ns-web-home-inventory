@@ -14,6 +14,7 @@ export async function call(method, path, body) {
   if (!r.ok) throw Object.assign(new Error(j.error || tl("serverAnswered", { status: r.status })), { status: r.status, requestId: r.headers.get("x-request-id") || "" });
   return j;
 }
+export const libraryUrl = (name) => `api/library/${name}?${Q()}`;
 export const photoUrl = (name) => `api/photos/${name}?${Q()}`;
 export const getProfiles = async () => (await (await fetch("api/profiles")).json()).profiles;
 export const makeProfile = async (name) => { const r = await fetch("api/profiles", { method: "POST", headers: HDR, body: JSON.stringify({ name }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || tl("profileNotMade")); return j.name; };

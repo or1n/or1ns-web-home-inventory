@@ -8,7 +8,8 @@ import { createFloorPlanViewer } from "/shared/js/floorplan-view.mjs";
 import { segmented } from "/shared/js/segmented.mjs";
 import { displayName } from "/shared/js/display-name.mjs";
 import { historyKey } from "/shared/js/undo-stack.mjs";
-import { call } from "./api.mjs";
+import { libraryView } from "/shared/js/library-view.mjs";
+import { call, libraryUrl } from "./api.mjs";
 import { createFurniturePanel } from "./plan-furniture.mjs";
 import { createRoomEditor } from "./plan-rooms.mjs";
 import { createContentsPanel } from "./contents-view.mjs";
@@ -51,6 +52,7 @@ export function createPlanPage(app) {
   });
 
   async function load() {
+    loadCards();
     try { P.data = await call("GET", "plan"); P.error = null; }
     catch (e) { P.error = e; }
     render();
@@ -106,6 +108,18 @@ export function createPlanPage(app) {
   const rooms = createRoomEditor({ P, send, render });
   const contents = createContentsPanel({ P, nodes: app.nodes, render });
 
+  // The Blender render of what is picked: a piece, a room, else the whole home.
+  const library = libraryView({ lang: document.documentElement.lang.startsWith("nl") ? "nl" : "en", labels: { turn: tl("lib_turn"), loading: tl("lib_loading"), failed: tl("lib_failed"), views: tl("lib_views"), picture: tl("lib_picture"), measured: tl("lib_measured"), maker: tl("lib_maker"), estimated: tl("lib_estimated") } });
+  const libraryFrom = { pictureUrl: libraryUrl, loadModel: async (name) => (await call("GET", `library/${name}`)).model };
+  let cards = null;
+  const loadCards = () => call("GET", "library").then((r) => { cards = r.items; render(); }).catch(() => { cards = []; });
+  function renderCard() {
+    const ref = P.side === "furniture" ? P.piece : P.side === "rooms" && P.room ? P.room : "home";
+    const entry = cards?.find((c) => c.ref === ref) ?? null;
+    library.show(entry, libraryFrom);
+    return entry ? html`<section class="ui-card ui-card--pad" aria-label=${tl("lib_render")}><h2>${tl("lib_render")}</h2>${library.el}</section>` : nothing;
+  }
+
   /** Picks the furniture or room that is this place, or holds it, and centres the plan on it. */
   async function locate(node) {
     await load();
@@ -159,7 +173,7 @@ export function createPlanPage(app) {
     const tabs = segmented({ label: tl("sidePanel"), showLabel: false, value: P.side, onChange: (v) => { P.side = v; render(); },
       options: [["rooms", tl("rooms")], ["furniture", tl("furniture")], ["home", tl("sideHome")]].map(([value, text]) => ({ value, text, title: text })) });
     return html`<div class="plan-side">${tabs}${P.side === "rooms" ? roomsPanel() : P.side === "furniture" ? furniture.panel()
-      : html`${doorsPanel()}${heightsPanel()}<section class="ui-card ui-card--pad">${importControl()}</section>`}</div>`;
+      : html`${doorsPanel()}${heightsPanel()}<section class="ui-card ui-card--pad">${importControl()}</section>`}${renderCard()}</div>`;
   }
 
   function render() {
