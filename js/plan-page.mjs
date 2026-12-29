@@ -23,7 +23,7 @@ function savedView() {
   catch { return { mode: "3d" }; }
 }
 
-/** @param {{ nodes: () => any[], openPlace: (id: string) => void, reload: () => Promise<void>, status: (t: string) => void }} app */
+/** @param {{ space: () => string, nodes: () => any[], openPlace: (id: string) => void, reload: () => Promise<void>, status: (t: string) => void }} app */
 export function createPlanPage(app) {
   const host = document.createElement("div");
   /** @type {{ data: any, room: string | null, piece: string | null, form: any, error: any, busy: boolean, side: string }} */
@@ -51,9 +51,12 @@ export function createPlanPage(app) {
     onAction: (action, id) => { if (action !== "deselect") P.side = "furniture"; furniture.act(action, id); },
   });
 
+  const fetchPlan = () => call("GET", `plan?space=${app.space()}`);
+  let shown = "";
   async function load() {
     loadCards();
-    try { P.data = await call("GET", "plan"); P.error = null; }
+    if (shown !== app.space()) { shown = app.space(); Object.assign(P, { room: null, piece: null, form: null, side: "rooms" }); }
+    try { P.data = await fetchPlan(); P.error = null; }
     catch (e) { P.error = e; }
     render();
   }
@@ -63,13 +66,13 @@ export function createPlanPage(app) {
     P.busy = true; app.status(tl("saving"));
     try {
       const r = await call(method, path, body);
-      P.data = await call("GET", "plan");
+      P.data = await fetchPlan();
       app.status(tl("saved") + " " + new Date().toLocaleTimeString(locale()));
       if (done) toast(done, { tone: "good" });
       return r;
     } catch (e) {
       toast(`${tl("failSave")}: ${e.message}`, { tone: "bad" }); app.status(tl("failed", { what: tl("failSave") }));
-      P.data = await call("GET", "plan").catch(() => P.data);   // show what is really stored, not the change that failed
+      P.data = await fetchPlan().catch(() => P.data);   // show what is really stored, not the change that failed
       return null;
     }
     finally { P.busy = false; render(); }
@@ -114,7 +117,8 @@ export function createPlanPage(app) {
   let cards = null;
   const loadCards = () => call("GET", "library").then((r) => { cards = r.items; render(); }).catch(() => { cards = []; });
   function renderCard() {
-    const ref = P.side === "furniture" ? P.piece : P.side === "rooms" && P.room ? P.room : "home";
+    const whole = app.space() === "home" ? "home" : P.data?.plan?.rooms[0]?.id;
+    const ref = P.side === "furniture" ? P.piece : P.side === "rooms" && P.room ? P.room : whole;
     const entry = cards?.find((c) => c.ref === ref) ?? null;
     library.show(entry, libraryFrom);
     return entry ? html`<section class="ui-card ui-card--pad" aria-label=${tl("lib_render")}><h2>${tl("lib_render")}</h2>${library.el}</section>` : nothing;
@@ -146,7 +150,7 @@ export function createPlanPage(app) {
 
   function roomsPanel() {
     const list = P.data.plan.rooms, room = list.find((r) => r.id === P.room);
-    return html`<section class="ui-card ui-card--pad" aria-label=${tl("rooms")}><div class="cluster"><h2 class="grow">${tl("rooms")}</h2>${rooms.addButton()}</div>
+    return html`<section class="ui-card ui-card--pad" aria-label=${tl("rooms")}><div class="cluster"><h2 class="grow">${tl("rooms")}</h2>${app.space() === "storage" ? rooms.addButton() : nothing}</div>
       <div class="ui-stack">${list.map((r) => html`<button type="button" class="btn btn--sm plan-pick" aria-pressed=${r.id === P.room ? "true" : "false"} @click=${() => { P.room = r.id === P.room ? null : r.id; P.piece = null; P.form = null; render(); }}>
         <span class="grow">${named(r)}</span><span>${num(r.area)} m²</span>${r.confirmed ? nothing : html`<span class="badge badge--sm badge--warn">${tl("notMeasured")}</span>`}</button>`)}</div>
       ${room ? html`<div class="plan-detail"><h3>${named(room)}</h3>
@@ -170,8 +174,10 @@ export function createPlanPage(app) {
   }
 
   function sidePanel() {
+    const home = app.space() === "home";
+    if (!home && P.side === "home") P.side = "rooms";
     const tabs = segmented({ label: tl("sidePanel"), showLabel: false, value: P.side, onChange: (v) => { P.side = v; render(); },
-      options: [["rooms", tl("rooms")], ["furniture", tl("furniture")], ["home", tl("sideHome")]].map(([value, text]) => ({ value, text, title: text })) });
+      options: [["rooms", tl("rooms")], ["furniture", tl("furniture")], ...(home ? [["home", tl("sideHome")]] : [])].map(([value, text]) => ({ value, text, title: text })) });
     return html`<div class="plan-side">${tabs}${P.side === "rooms" ? roomsPanel() : P.side === "furniture" ? furniture.panel()
       : html`${doorsPanel()}${heightsPanel()}<section class="ui-card ui-card--pad">${importControl()}</section>`}${renderCard()}</div>`;
   }

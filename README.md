@@ -14,6 +14,7 @@
 - QR labels per box, a 3D room view and photos.
 - Blender renders and turnable models of rooms and furniture, read from a `3d-library` folder in your user data.
 - Suggests where a new thing belongs.
+- Storage (an attic or shed) is its own space beside your home: its own layout, things, tidy up advice and labels.
 - A floor plan of your home from a DXF drawing, in 2D and turnable 3D.
 
 Screenshots use an invented flat, profile `jane-doe`; dark theme.
