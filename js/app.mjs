@@ -4,6 +4,7 @@ import { ask } from "/shared/js/dialog.mjs";
 import { toast, initFeedback } from "/shared/js/feedback.mjs";
 import { startLoad } from "/shared/js/loader.mjs";
 import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
+import { hubNames } from "/shared/js/hub-names.mjs";
 import { displayName } from "/shared/js/display-name.mjs";
 import { quickAdd } from "/shared/js/quick-add.mjs";
 import { qrMatrix, qrPath } from "/shared/js/qr.mjs";
@@ -13,6 +14,9 @@ import { createPlanPage } from "./plan-page.mjs";
 import { call, profile, photoUrl, getProfiles, makeProfile, uploadPhoto } from "./api.mjs";
 import { t as tl, locale } from "./i18n.mjs";
 import { organiseView, choice, USE_NAME, CATEGORY_NAME, REACH_NAME } from "./organise-view.mjs";
+import { wheelNumbers } from "/shared/js/number-field.mjs";
+
+wheelNumbers();   // the mouse wheel changes a number field the pointer is over
 
 /** @param {string} s @returns {any} */
 const $ = (s) => document.querySelector(s);
@@ -167,7 +171,7 @@ function formView() {
   return html`<form class="ui-card ui-card--pad" @submit=${(ev) => { ev.preventDefault(); save(); }} aria-label=${tl(isNode ? "formPlace" : "formThing")}>
     <h2>${tl(e.mode === "new" ? (isNode ? "addPlace" : "addThing") : isNode ? "changePlace" : "changeThing")}</h2>
     <div class="form">
-      <label class="field"><span class="field__label">${tl("name")}</span><input class="input" required maxlength="80" .value=${d.name} @input=${onDraft("name")} autofocus></label>
+      <label class="field"><span class="field__label">${tl("name")}</span><input class="input" required maxlength="80" list=${isNode ? "" : "hub-products"} .value=${d.name} @input=${onDraft("name")} autofocus></label>
       ${isNode ? html`
         <label class="field"><span class="field__label">${tl("whatIsIt")}</span><select class="select" @change=${(ev) => { d.kind = ev.target.value; if (d.kind === "room") d.parent = ""; render(); }}>
           ${Object.entries(KIND_NAME).map(([k, n]) => html`<option value=${k} ?selected=${d.kind === k}>${n}${k === "container" ? ` (${tl("shelfDrawerBox")})` : ""}</option>`)}</select></label>
@@ -354,6 +358,7 @@ async function start() {
   const load = startLoad({ label: tl("loadingHomeInventory") });
   try {
     load.step(tl("stepProfiles"), 0, 3); await drawProfiles();
+    hubNames(() => profile);
     load.step(tl("stepPlaces"), 1, 3); await loadTree();
     load.step(tl("stepOpen"), 2, 3);
     const want = new URLSearchParams(location.search).get("box");
